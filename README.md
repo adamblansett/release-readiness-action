@@ -328,3 +328,13 @@ All product names, logos, brands, and registered trademarks mentioned within thi
 ## 📄 License
 
 This project is open-source software licensed under the [MIT License](LICENSE).
+
+---
+
+## Production Deployment & Custom Engineering
+
+Need this platform deployed privately in your VPC, integrated with internal systems, or reviewed for production readiness?
+
+- **Architecture Case Study:** [https://adamblansett.com/portfolio/release-readiness-action/](https://adamblansett.com/portfolio/release-readiness-action/)
+- **Related Solution / Service:** [Software Architecture & Production Audits](https://adamblansett.com/services/software-architecture/)
+- **Next Steps:** [Book a free 30-minute call](https://adamblansett.com/book/) or start with a fixed-scope [48-Hour Codebase Audit ($2,500)](https://adamblansett.com/services/#codebase-audit). Run the free [Production Readiness Grader](https://adamblansett.com/tools/production-readiness-grader/).
