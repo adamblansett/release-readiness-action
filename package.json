@@ -64,8 +64,8 @@
   },
   "homepage": "https://github.com/adamblansett/release-readiness-action#readme",
   "dependencies": {
-    "@actions/core": "^1.11.1",
-    "commander": "^13.1.0",
+    "@actions/core": "^3.0.1",
+    "commander": "^15.1.0",
     "picocolors": "^1.1.1",
     "yaml": "^2.7.0",
     "zod": "^4.6.7"
@@ -81,12 +81,12 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

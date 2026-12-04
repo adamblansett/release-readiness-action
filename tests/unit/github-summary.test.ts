@@ -1,15 +1,46 @@
-import { describe, it, expect, vi } from 'vitest';
-import * as core from '@actions/core';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { mockError, mockWarning, mockNotice, mockAddRaw, mockWrite, mockSummary } = vi.hoisted(
+  () => {
+    const summary: {
+      addRaw: ReturnType<typeof vi.fn>;
+      write: ReturnType<typeof vi.fn>;
+    } = {
+      addRaw: vi.fn(),
+      write: vi.fn(),
+    };
+    summary.addRaw.mockReturnValue(summary);
+    summary.write.mockResolvedValue(summary);
+
+    return {
+      mockError: vi.fn(),
+      mockWarning: vi.fn(),
+      mockNotice: vi.fn(),
+      mockAddRaw: summary.addRaw,
+      mockWrite: summary.write,
+      mockSummary: summary,
+    };
+  },
+);
+
+vi.mock('@actions/core', () => ({
+  error: mockError,
+  warning: mockWarning,
+  notice: mockNotice,
+  summary: mockSummary,
+}));
+
 import { writeGitHubSummaryAndAnnotations } from '../../src/reporters/github-summary.js';
 import type { ReadinessReport } from '../../src/types/index.js';
 
 describe('GitHub Summary and Annotations', () => {
-  it('calls core.summary and core.error/warning with correct annotation properties', async () => {
-    const errorSpy = vi.spyOn(core, 'error').mockImplementation(() => {});
-    const warningSpy = vi.spyOn(core, 'warning').mockImplementation(() => {});
-    const addRawSpy = vi.spyOn(core.summary, 'addRaw').mockReturnThis();
-    const writeSpy = vi.spyOn(core.summary, 'write').mockResolvedValue(core.summary);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAddRaw.mockReturnValue(mockSummary);
+    mockWrite.mockResolvedValue(mockSummary);
+  });
 
+  it('calls core.summary and core.error/warning with correct annotation properties', async () => {
     const report: ReadinessReport = {
       timestamp: '2026-10-10T00:00:00Z',
       workingDirectory: '.',
@@ -65,13 +96,13 @@ describe('GitHub Summary and Annotations', () => {
       annotateGitHub: true,
     });
 
-    expect(addRawSpy).toHaveBeenCalled();
-    expect(writeSpy).toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(
+    expect(mockAddRaw).toHaveBeenCalled();
+    expect(mockWrite).toHaveBeenCalled();
+    expect(mockError).toHaveBeenCalledWith(
       expect.stringContaining('License missing.'),
       expect.objectContaining({ title: '[STRUC-01] Missing File', file: 'LICENSE' }),
     );
-    expect(warningSpy).toHaveBeenCalledWith(
+    expect(mockWarning).toHaveBeenCalledWith(
       'Todo found.',
       expect.objectContaining({
         title: '[DOC-01] Warning Doc',
@@ -80,17 +111,9 @@ describe('GitHub Summary and Annotations', () => {
         startColumn: 5,
       }),
     );
-
-    errorSpy.mockRestore();
-    warningSpy.mockRestore();
-    addRawSpy.mockRestore();
-    writeSpy.mockRestore();
   });
 
   it('emits warning annotations (not error) for failed checks with warning severity', async () => {
-    const errorSpy = vi.spyOn(core, 'error').mockImplementation(() => {});
-    const warningSpy = vi.spyOn(core, 'warning').mockImplementation(() => {});
-
     const report: ReadinessReport = {
       timestamp: '2026-11-19T00:00:00Z',
       workingDirectory: '.',
@@ -134,16 +157,13 @@ describe('GitHub Summary and Annotations', () => {
       annotateGitHub: true,
     });
 
-    expect(errorSpy).not.toHaveBeenCalled();
-    expect(warningSpy).toHaveBeenCalledWith(
+    expect(mockError).not.toHaveBeenCalled();
+    expect(mockWarning).toHaveBeenCalledWith(
       'No SECURITY.md file found.',
       expect.objectContaining({
         title: '[STRUC-SECURITY] Security Policy Presence',
         file: 'SECURITY.md',
       }),
     );
-
-    errorSpy.mockRestore();
-    warningSpy.mockRestore();
   });
 });
