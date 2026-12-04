@@ -41,10 +41,12 @@ jobs:
         run: |
           PKG_NAME=$(node -p "require('./package.json').name")
           PKG_VERSION=$(node -p "require('./package.json').version")
-          PUBLISHED_VERSION=$(npm view "${PKG_NAME}@${PKG_VERSION}" version --registry=https://npm.pkg.github.com 2>/dev/null || true)
+          SCOPED_NAME="@adamblansett/${PKG_NAME#@*/}"
+          PUBLISHED_VERSION=$(npm view "${SCOPED_NAME}@${PKG_VERSION}" version --registry=https://npm.pkg.github.com 2>/dev/null || true)
           if [ "$PUBLISHED_VERSION" = "$PKG_VERSION" ]; then
-            echo "Package ${PKG_NAME}@${PKG_VERSION} is already published to GitHub Packages; skipping publish."
+            echo "Package ${SCOPED_NAME}@${PKG_VERSION} is already published to GitHub Packages; skipping publish."
           else
+            node -e "const fs=require('node:fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.name=process.argv[1]; fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');" "$SCOPED_NAME"
             npm publish --registry=https://npm.pkg.github.com
           fi
         env:

@@ -1,5 +1,5 @@
 {
-  "name": "@adamblansett/release-readiness-action",
+  "name": "release-readiness-action",
   "version": "1.1.0",
   "description": "Configurable GitHub Action and developer CLI to evaluate software release-readiness before release or deployment.",
   "type": "module",

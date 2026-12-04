@@ -229,36 +229,42 @@ mobile:
 
 Run release readiness evaluations locally before opening a pull request or pushing tags.
 
-This package (`@adamblansett/release-readiness-action`) is published to the public **npm** registry (and mirrored to **GitHub Packages**). Install globally or run directly with `npx`:
+This package (`release-readiness-action`) is published to the public **npm** registry (and mirrored to **GitHub Packages** as `@adamblansett/release-readiness-action`). Install globally or run directly with `npx`:
 
 ```bash
 # Install globally (provides the `release-readiness` command)
-npm install -g @adamblansett/release-readiness-action
+npm install -g release-readiness-action
 
 # Or run directly with npx
-npx @adamblansett/release-readiness-action
+npx release-readiness-action
 
 # Initialize a starter configuration file
-npx @adamblansett/release-readiness-action --init
+npx release-readiness-action --init
 
 # Evaluate with custom fail threshold
-npx @adamblansett/release-readiness-action --fail-on warning
+npx release-readiness-action --fail-on warning
 
 # Output JSON report
-npx @adamblansett/release-readiness-action --json
+npx release-readiness-action --json
 
 # Output Markdown summary
-npx @adamblansett/release-readiness-action --markdown
+npx release-readiness-action --markdown
 ```
 
 <details>
-<summary>Optional: Installing from GitHub Packages instead of npm</summary>
+<summary>Optional: Installing @adamblansett/release-readiness-action from GitHub Packages</summary>
 
 Authenticate to GitHub Packages with a personal access token (`read:packages`) in your user `~/.npmrc`:
 
 ```ini
 @adamblansett:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=YOUR_GITHUB_PAT
+```
+
+Then install globally or run with `npx`:
+
+```bash
+npm install -g @adamblansett/release-readiness-action
 ```
 
 </details>
