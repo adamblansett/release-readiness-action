@@ -229,14 +229,7 @@ mobile:
 
 Run release readiness evaluations locally before opening a pull request or pushing tags.
 
-This package is published to **GitHub Packages** (`@adamblansett/release-readiness-action`). To install or run it via `npm` / `npx`, authenticate to GitHub Packages with a personal access token (`read:packages`) in your user `~/.npmrc` and ensure the `@adamblansett` scope points to GitHub's registry:
-
-```ini
-@adamblansett:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=YOUR_GITHUB_PAT
-```
-
-Then install globally or run with `npx`:
+This package (`@adamblansett/release-readiness-action`) is published to the public **npm** registry (and mirrored to **GitHub Packages**). Install globally or run directly with `npx`:
 
 ```bash
 # Install globally (provides the `release-readiness` command)
@@ -257,6 +250,18 @@ npx @adamblansett/release-readiness-action --json
 # Output Markdown summary
 npx @adamblansett/release-readiness-action --markdown
 ```
+
+<details>
+<summary>Optional: Installing from GitHub Packages instead of npm</summary>
+
+Authenticate to GitHub Packages with a personal access token (`read:packages`) in your user `~/.npmrc`:
+
+```ini
+@adamblansett:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=YOUR_GITHUB_PAT
+```
+
+</details>
 
 From a local clone, you can also run the built CLI directly without publishing or registry auth:
 

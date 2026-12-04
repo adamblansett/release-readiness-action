@@ -1,4 +1,4 @@
-name: Publish to GitHub Packages
+name: Publish Package
 
 on:
   release:
@@ -7,11 +7,13 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish-gpr:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -43,7 +45,54 @@ jobs:
           if [ "$PUBLISHED_VERSION" = "$PKG_VERSION" ]; then
             echo "Package ${PKG_NAME}@${PKG_VERSION} is already published to GitHub Packages; skipping publish."
           else
-            npm publish
+            npm publish --registry=https://npm.pkg.github.com
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run quality verification gates
+        run: npm run verify
+
+      - name: Ensure npm supports Trusted Publishing (>=11.5.1)
+        run: |
+          if ! node -e "const [maj,min,pat] = process.argv[1].split('.').map(Number); process.exit(maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1))) ? 0 : 1)" "$(npm --version)"; then
+            npm install -g npm@latest
+          fi
+
+      - name: Publish package to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          PUBLISHED_VERSION=$(npm view "${PKG_NAME}@${PKG_VERSION}" version --registry=https://registry.npmjs.org 2>/dev/null || true)
+          if [ "$PUBLISHED_VERSION" = "$PKG_VERSION" ]; then
+            echo "Package ${PKG_NAME}@${PKG_VERSION} is already published to npm; skipping publish."
+          elif [ -n "${NPM_TOKEN:-}" ]; then
+            TMP_NPMRC=$(mktemp)
+            chmod 600 "$TMP_NPMRC"
+            trap 'rm -f "$TMP_NPMRC"' EXIT
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$TMP_NPMRC"
+            NPM_CONFIG_USERCONFIG="$TMP_NPMRC" npm publish --access public --provenance --registry=https://registry.npmjs.org
+          else
+            npm publish --access public --provenance --registry=https://registry.npmjs.org
+          fi
