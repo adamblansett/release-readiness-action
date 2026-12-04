@@ -65,7 +65,7 @@
   "homepage": "https://github.com/adamblansett/release-readiness-action#readme",
   "dependencies": {
     "@actions/core": "^1.11.1",
-    "commander": "^13.1.0",
+    "commander": "^15.1.0",
     "picocolors": "^1.1.1",
     "yaml": "^2.7.0",
     "zod": "^4.6.7"
