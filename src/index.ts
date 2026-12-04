@@ -10,6 +10,7 @@ export * from './config/loader.js';
 export * from './core/engine.js';
 export * from './scanners/file-collector.js';
 export * from './scanners/secret-scanner.js';
+export * from './checks/mobile/index.js';
 export * from './reporters/markdown-reporter.js';
 export * from './reporters/json-reporter.js';
 export * from './reporters/terminal-reporter.js';

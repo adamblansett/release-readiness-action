@@ -128,6 +128,54 @@ export declare const ReleaseReadinessConfigSchema: z.ZodObject<{
         annotateGitHub: z.ZodDefault<z.ZodBoolean>;
         createSummary: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strip>>;
+    mobile: z.ZodPrefault<z.ZodObject<{
+        enabled: z.ZodDefault<z.ZodBoolean>;
+        platforms: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            ios: "ios";
+            android: "android";
+            flutter: "flutter";
+            expo: "expo";
+        }>>>;
+        ios: z.ZodPrefault<z.ZodObject<{
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            infoPlistPath: z.ZodOptional<z.ZodString>;
+            requirePrivacyManifest: z.ZodDefault<z.ZodBoolean>;
+            requireUsageDescriptions: z.ZodDefault<z.ZodBoolean>;
+            requireNonExemptEncryptionFlag: z.ZodDefault<z.ZodBoolean>;
+            disallowArbitraryLoads: z.ZodDefault<z.ZodBoolean>;
+            allowedEntitlements: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+        android: z.ZodPrefault<z.ZodObject<{
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            manifestPath: z.ZodOptional<z.ZodString>;
+            gradlePath: z.ZodOptional<z.ZodString>;
+            minTargetSdk: z.ZodDefault<z.ZodNumber>;
+            minSdk: z.ZodOptional<z.ZodNumber>;
+            disallowDebuggable: z.ZodDefault<z.ZodBoolean>;
+            disallowCleartextTraffic: z.ZodDefault<z.ZodBoolean>;
+            disallowAllowBackup: z.ZodDefault<z.ZodBoolean>;
+            disallowHardcodedSigningSecrets: z.ZodDefault<z.ZodBoolean>;
+            allowedPermissions: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            forbiddenPermissions: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+        crossPlatform: z.ZodPrefault<z.ZodObject<{
+            checkFlutterPubspec: z.ZodDefault<z.ZodBoolean>;
+            checkExpoConfig: z.ZodDefault<z.ZodBoolean>;
+            checkVersionAlignment: z.ZodDefault<z.ZodBoolean>;
+            disallowTestKeysAndLocalEndpoints: z.ZodDefault<z.ZodBoolean>;
+            excludePaths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+        storeCompliance: z.ZodPrefault<z.ZodObject<{
+            requiredUrls: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            requirePrivacyPolicyUrl: z.ZodDefault<z.ZodBoolean>;
+            requireTermsUrl: z.ZodDefault<z.ZodBoolean>;
+            requireSupportUrl: z.ZodDefault<z.ZodBoolean>;
+            requireAccountDeletionReference: z.ZodDefault<z.ZodBoolean>;
+            checkSubscriptions: z.ZodDefault<z.ZodBoolean>;
+            requireRestorePurchases: z.ZodDefault<z.ZodBoolean>;
+            requireSubscriptionDisclosures: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
     customRules: z.ZodDefault<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         name: z.ZodString;

@@ -9,6 +9,7 @@ describe('ReleaseReadinessEngine Integration Tests', () => {
   const compliantDir = join(fixturesDir, 'compliant');
   const failingDir = join(fixturesDir, 'failing');
   const secretLeakDir = join(fixturesDir, 'secret-leak');
+  const mobileCompliantDir = join(fixturesDir, 'mobile-compliant');
 
   beforeAll(() => {
     mkdirSync(fixturesDir, { recursive: true });
@@ -65,6 +66,59 @@ describe('ReleaseReadinessEngine Integration Tests', () => {
     writeFileSync(
       join(secretLeakDir, 'src/secrets.ts'),
       'const awsKey = "AKIAIOSFODNN7EXAMPLE"; // Synthetic test credential',
+    );
+
+    // 4. Compliant mobile (Flutter + iOS + Android) project
+    mkdirSync(join(mobileCompliantDir, '.github/workflows'), { recursive: true });
+    mkdirSync(join(mobileCompliantDir, 'ios/Runner'), { recursive: true });
+    mkdirSync(join(mobileCompliantDir, 'android/app/src/main'), { recursive: true });
+    mkdirSync(join(mobileCompliantDir, 'lib'), { recursive: true });
+    writeFileSync(
+      join(mobileCompliantDir, 'README.md'),
+      '# Divinari Mobile\nRelease-ready Flutter application.',
+    );
+    writeFileSync(join(mobileCompliantDir, 'LICENSE'), 'MIT License\nCopyright (c) 2026');
+    writeFileSync(join(mobileCompliantDir, '.github/workflows/ci.yml'), 'name: CI\non: [push]');
+    writeFileSync(
+      join(mobileCompliantDir, 'pubspec.yaml'),
+      'name: divinari_app\ndescription: Language learning app.\nversion: 1.2.3+4\ndependencies:\n  purchases_flutter: ^8.0.0\n',
+    );
+    writeFileSync(
+      join(mobileCompliantDir, 'ios/Runner/Info.plist'),
+      `<plist><dict>
+        <key>CFBundleShortVersionString</key><string>1.2.3</string>
+        <key>CFBundleVersion</key><string>4</string>
+        <key>NSCameraUsageDescription</key><string>Scan printed vocabulary cards for practice.</string>
+      </dict></plist>`,
+    );
+    writeFileSync(
+      join(mobileCompliantDir, 'ios/Runner/PrivacyInfo.xcprivacy'),
+      '<plist><dict><key>NSPrivacyTracking</key><false/></dict></plist>',
+    );
+    writeFileSync(
+      join(mobileCompliantDir, 'android/app/src/main/AndroidManifest.xml'),
+      '<manifest><uses-permission android:name="android.permission.INTERNET" /></manifest>',
+    );
+    writeFileSync(
+      join(mobileCompliantDir, 'android/app/build.gradle.kts'),
+      `android {
+        defaultConfig {
+          applicationId = "app.divinari.mobile"
+          minSdk = 24
+          targetSdk = 35
+          versionCode = 4
+          versionName = "1.2.3"
+        }
+      }`,
+    );
+    writeFileSync(
+      join(mobileCompliantDir, 'lib/paywall.dart'),
+      `const privacy = 'https://divinari.app/privacy';
+       const terms = 'https://divinari.app/terms';
+       const support = 'https://divinari.app/support';
+       const disclosure = 'Subscriptions auto-renew unless canceled anytime in store settings.';
+       Future<void> restorePurchases() async {}
+       Future<void> deleteAccount() async {}`,
     );
   });
 
@@ -123,5 +177,28 @@ describe('ReleaseReadinessEngine Integration Tests', () => {
     const secretResult = report.results.find((r) => r.id === 'SEC-AWS-01');
     expect(secretResult).toBeDefined();
     expect(secretResult?.status).toBe('fail');
+  });
+
+  it('evaluates mobile compliance checks when mobile.enabled is true', async () => {
+    const { config } = loadConfig({
+      cwd: mobileCompliantDir,
+      overrides: {
+        mobile: {
+          enabled: true,
+          storeCompliance: {
+            requirePrivacyPolicyUrl: true,
+            requireTermsUrl: true,
+            requireSupportUrl: true,
+            requireAccountDeletionReference: true,
+          },
+        },
+      },
+    });
+    const engine = new ReleaseReadinessEngine(config);
+    const report = await engine.evaluate();
+
+    expect(report.passed).toBe(true);
+    expect(report.categories.mobile.errors).toBe(0);
+    expect(report.categories.mobile.passed).toBeGreaterThan(8);
   });
 });

@@ -15,6 +15,7 @@ export type Category =
   | 'dependencies'
   | 'git'
   | 'checklist'
+  | 'mobile'
   | 'custom';
 
 export interface CheckResult {

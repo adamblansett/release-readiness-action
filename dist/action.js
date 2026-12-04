@@ -29385,6 +29385,23 @@ function parseActionInputs() {
   const auditDependencies = parseBooleanInput("audit-dependencies");
   const createSummaryInput = parseBooleanInput("create-summary");
   const annotateGitHubInput = parseBooleanInput("annotate-github");
+  const checkMobile = parseBooleanInput("check-mobile");
+  const mobilePlatformsRaw = parseStringInput("mobile-platforms");
+  const VALID_MOBILE_PLATFORMS = /* @__PURE__ */ new Set(["ios", "android", "flutter", "expo"]);
+  let mobilePlatforms;
+  if (mobilePlatformsRaw !== void 0) {
+    const parsedPlatforms = mobilePlatformsRaw.split(",").map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0);
+    for (const p of parsedPlatforms) {
+      if (!VALID_MOBILE_PLATFORMS.has(p)) {
+        throw new Error(
+          `Invalid "mobile-platforms" value "${p}". Expected comma-separated values from: ios, android, flutter, expo.`
+        );
+      }
+    }
+    if (parsedPlatforms.length > 0) {
+      mobilePlatforms = parsedPlatforms;
+    }
+  }
   const rawFormat = parseStringInput("output-format")?.toLowerCase();
   let parsedFormat;
   if (rawFormat !== void 0) {
@@ -29441,6 +29458,16 @@ function parseActionInputs() {
   }
   if (Object.keys(reportingOverrides).length > 0) {
     overrides.reporting = reportingOverrides;
+  }
+  const mobileOverrides = {};
+  if (checkMobile !== void 0) {
+    mobileOverrides.enabled = checkMobile;
+  }
+  if (mobilePlatforms !== void 0) {
+    mobileOverrides.platforms = mobilePlatforms;
+  }
+  if (Object.keys(mobileOverrides).length > 0) {
+    overrides.mobile = mobileOverrides;
   }
   return {
     configPath,
@@ -49303,6 +49330,66 @@ var ReleaseReadinessConfigSchema = external_exports.object({
     annotateGitHub: external_exports.boolean().default(true),
     createSummary: external_exports.boolean().default(true)
   }).prefault({}),
+  mobile: external_exports.object({
+    enabled: external_exports.boolean().default(false),
+    platforms: external_exports.array(external_exports.enum(["ios", "android", "flutter", "expo"])).max(10).default(["ios", "android", "flutter", "expo"]),
+    ios: external_exports.object({
+      enabled: external_exports.boolean().default(true),
+      infoPlistPath: external_exports.string().max(1024).optional(),
+      requirePrivacyManifest: external_exports.boolean().default(true),
+      requireUsageDescriptions: external_exports.boolean().default(true),
+      requireNonExemptEncryptionFlag: external_exports.boolean().default(false),
+      disallowArbitraryLoads: external_exports.boolean().default(true),
+      allowedEntitlements: external_exports.array(external_exports.string().max(256)).max(100).optional()
+    }).prefault({}),
+    android: external_exports.object({
+      enabled: external_exports.boolean().default(true),
+      manifestPath: external_exports.string().max(1024).optional(),
+      gradlePath: external_exports.string().max(1024).optional(),
+      minTargetSdk: external_exports.number().int().positive().max(100).default(35),
+      minSdk: external_exports.number().int().positive().max(100).optional(),
+      disallowDebuggable: external_exports.boolean().default(true),
+      disallowCleartextTraffic: external_exports.boolean().default(true),
+      disallowAllowBackup: external_exports.boolean().default(false),
+      disallowHardcodedSigningSecrets: external_exports.boolean().default(true),
+      allowedPermissions: external_exports.array(external_exports.string().max(256)).max(200).optional(),
+      forbiddenPermissions: external_exports.array(external_exports.string().max(256)).max(100).default([
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.MANAGE_EXTERNAL_STORAGE"
+      ])
+    }).prefault({}),
+    crossPlatform: external_exports.object({
+      checkFlutterPubspec: external_exports.boolean().default(true),
+      checkExpoConfig: external_exports.boolean().default(true),
+      checkVersionAlignment: external_exports.boolean().default(true),
+      disallowTestKeysAndLocalEndpoints: external_exports.boolean().default(true),
+      excludePaths: external_exports.array(external_exports.string().max(1024)).max(500).default([
+        "test/**",
+        "tests/**",
+        "__tests__/**",
+        "integration_test/**",
+        "*.test.*",
+        "*.spec.*",
+        "*.example",
+        "*.sample",
+        "*.template",
+        "docs/**",
+        "README.md",
+        "CHANGELOG.md"
+      ])
+    }).prefault({}),
+    storeCompliance: external_exports.object({
+      requiredUrls: external_exports.array(external_exports.string().max(1024)).max(50).default([]),
+      requirePrivacyPolicyUrl: external_exports.boolean().default(false),
+      requireTermsUrl: external_exports.boolean().default(false),
+      requireSupportUrl: external_exports.boolean().default(false),
+      requireAccountDeletionReference: external_exports.boolean().default(false),
+      checkSubscriptions: external_exports.boolean().default(true),
+      requireRestorePurchases: external_exports.boolean().default(true),
+      requireSubscriptionDisclosures: external_exports.boolean().default(true)
+    }).prefault({})
+  }).prefault({}),
   customRules: external_exports.array(CustomRuleSchema).max(500).default([])
 }).strict();
 
@@ -50223,8 +50310,8 @@ function runDocumentationChecks(context, config2) {
       hasIssue = true;
     }
     if (config2.disallowPlaceholders && config2.placeholderPatterns.length > 0) {
-      const maskPreservingNewlines = (match) => match.replace(/[^\n]/g, " ");
-      const textToScan = filePath.endsWith(".md") ? content.replace(/```[\s\S]*?```/g, maskPreservingNewlines).replace(/`[^`\n]+`/g, maskPreservingNewlines) : content;
+      const maskPreservingNewlines2 = (match) => match.replace(/[^\n]/g, " ");
+      const textToScan = filePath.endsWith(".md") ? content.replace(/```[\s\S]*?```/g, maskPreservingNewlines2).replace(/`[^`\n]+`/g, maskPreservingNewlines2) : content;
       for (const pattern of config2.placeholderPatterns) {
         const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const prefix = /^\w/.test(pattern) ? "\\b" : "";
@@ -51265,6 +51352,1349 @@ function runChecklistChecks(context, config2) {
   return results;
 }
 
+// src/checks/mobile/ios.ts
+var IOS_EXCLUDED_PATH_REGEX = /(?:^|\/)(?:Pods|build|DerivedData|\.build|Tests|UnitTests|UITests)\//i;
+var PLACEHOLDER_REGEX = /\b(?:TODO|FIXME|TBD|CHANGEME|REPLACE_ME|PLACEHOLDER)\b/i;
+function isExcludedIosPath(relPath) {
+  return IOS_EXCLUDED_PATH_REGEX.test(relPath);
+}
+function findInfoPlistPath(context, configuredPath) {
+  if (configuredPath) {
+    return context.hasFile(configuredPath) ? configuredPath : void 0;
+  }
+  const candidates = context.files.map((f) => f.relativePath).filter((p) => !isExcludedIosPath(p) && (p === "Info.plist" || p.endsWith("/Info.plist")));
+  if (candidates.length === 0) return void 0;
+  const flutterPreferred = candidates.find((p) => p === "ios/Runner/Info.plist");
+  if (flutterPreferred) return flutterPreferred;
+  const iosDirPreferred = candidates.find((p) => p.startsWith("ios/"));
+  return iosDirPreferred ?? candidates[0];
+}
+function getPlistStringValue(content, key) {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`<key>\\s*${escaped}\\s*</key>\\s*<string>([\\s\\S]*?)</string>`);
+  const match = regex.exec(content);
+  return match?.[1]?.trim();
+}
+function hasIosMarkers(context, configuredPath) {
+  if (configuredPath) return true;
+  return context.files.some((f) => {
+    const p = f.relativePath;
+    if (isExcludedIosPath(p)) return false;
+    return p === "Info.plist" || p.endsWith("/Info.plist") || p.endsWith("/PrivacyInfo.xcprivacy") || p === "PrivacyInfo.xcprivacy" || p.endsWith(".entitlements") || p.includes(".xcodeproj/") || p === "Podfile" || p.endsWith("/Podfile");
+  });
+}
+function isAttSdkReferenced(context) {
+  const attRegex = /\b(?:ATTrackingManager|app_tracking_transparency|expo-tracking-transparency)\b/;
+  for (const file2 of context.files) {
+    const p = file2.relativePath;
+    if (isExcludedIosPath(p) || p.startsWith("node_modules/") || p.startsWith("tests/") || p.startsWith("test/")) {
+      continue;
+    }
+    const isRelevant = p === "pubspec.yaml" || p === "package.json" || p.endsWith("/package.json") || p.endsWith("Podfile") || file2.extension === ".swift" || file2.extension === ".m" || file2.extension === ".mm" || file2.extension === ".dart" || file2.extension === ".ts" || file2.extension === ".tsx" || file2.extension === ".js" || file2.extension === ".jsx";
+    if (!isRelevant) continue;
+    const content = context.readFile(p);
+    if (content && attRegex.test(content)) {
+      return true;
+    }
+  }
+  return false;
+}
+function runIosChecks(context, config2) {
+  if (!config2.enabled || !hasIosMarkers(context, config2.infoPlistPath)) {
+    return { results: [], meta: { detected: false } };
+  }
+  const results = [];
+  const meta3 = { detected: true };
+  const infoPlistPath = findInfoPlistPath(context, config2.infoPlistPath);
+  if (!infoPlistPath) {
+    results.push({
+      id: "MOB-IOS-INFO-PLIST",
+      category: "mobile",
+      name: "iOS Info.plist Presence",
+      status: "fail",
+      severity: "error",
+      filePath: config2.infoPlistPath || "ios/Runner/Info.plist",
+      message: config2.infoPlistPath ? `Configured iOS Info.plist was not found at "${config2.infoPlistPath}".` : "iOS project files detected, but Info.plist was not found.",
+      remediation: "Add or restore Info.plist for your iOS app target."
+    });
+  } else {
+    const plistContent = context.readFile(infoPlistPath);
+    if (!plistContent || plistContent.trim().length === 0) {
+      results.push({
+        id: "MOB-IOS-INFO-PLIST",
+        category: "mobile",
+        name: "iOS Info.plist Content",
+        status: "fail",
+        severity: "error",
+        filePath: infoPlistPath,
+        message: `iOS Info.plist at "${infoPlistPath}" is empty or unreadable.`,
+        remediation: "Ensure Info.plist contains valid XML property list metadata."
+      });
+    } else {
+      const shortVersion = getPlistStringValue(plistContent, "CFBundleShortVersionString");
+      const bundleVersion = getPlistStringValue(plistContent, "CFBundleVersion");
+      const bundleId = getPlistStringValue(plistContent, "CFBundleIdentifier");
+      if (shortVersion && !shortVersion.includes("$(")) {
+        meta3.version = shortVersion;
+      }
+      if (bundleVersion && !bundleVersion.includes("$(")) {
+        meta3.buildNumber = bundleVersion;
+      }
+      if (bundleId && !bundleId.includes("$(")) {
+        meta3.bundleId = bundleId;
+      }
+      if (!shortVersion || !bundleVersion) {
+        const missingKeys = [
+          !shortVersion ? "CFBundleShortVersionString" : null,
+          !bundleVersion ? "CFBundleVersion" : null
+        ].filter(Boolean);
+        results.push({
+          id: "MOB-IOS-VERSION",
+          category: "mobile",
+          name: "iOS Version & Build Keys",
+          status: "fail",
+          severity: "error",
+          filePath: infoPlistPath,
+          message: `Missing required version keys in "${infoPlistPath}": ${missingKeys.join(", ")}.`,
+          remediation: "Define CFBundleShortVersionString and CFBundleVersion in Info.plist before App Store submission."
+        });
+      } else {
+        results.push({
+          id: "MOB-IOS-VERSION",
+          category: "mobile",
+          name: "iOS Version & Build Keys",
+          status: "pass",
+          severity: "info",
+          filePath: infoPlistPath,
+          message: `iOS version metadata present (${shortVersion} / build ${bundleVersion}).`
+        });
+      }
+      if (config2.requireUsageDescriptions) {
+        const usageRegex = /<key>\s*(NS[A-Za-z0-9]+UsageDescription)\s*<\/key>\s*<string>([\s\S]*?)<\/string>/g;
+        let match;
+        let checkedCount = 0;
+        let hasUsageIssue = false;
+        while ((match = usageRegex.exec(plistContent)) !== null) {
+          checkedCount++;
+          const keyName = match[1] ?? "NSUsageDescription";
+          const descText = (match[2] ?? "").trim();
+          const loc = getLocationFromIndex(plistContent, match.index);
+          if (descText.length < 8 || PLACEHOLDER_REGEX.test(descText)) {
+            hasUsageIssue = true;
+            results.push({
+              id: `MOB-IOS-USAGE-DESC-${keyName}`,
+              category: "mobile",
+              name: `iOS Usage Description: ${keyName}`,
+              status: "fail",
+              severity: "error",
+              filePath: infoPlistPath,
+              line: loc.line,
+              column: loc.column,
+              message: `Usage description for "${keyName}" in "${infoPlistPath}" is empty, trivial, or contains a placeholder.`,
+              remediation: `Provide a clear, user-facing explanation in "${keyName}" describing why your app needs this permission (App Store Guideline 5.1.1).`
+            });
+          }
+        }
+        if (checkedCount > 0 && !hasUsageIssue) {
+          results.push({
+            id: "MOB-IOS-USAGE-DESC",
+            category: "mobile",
+            name: "iOS Purpose Strings",
+            status: "pass",
+            severity: "info",
+            filePath: infoPlistPath,
+            message: `Validated ${checkedCount} iOS NS*UsageDescription string(s) in "${infoPlistPath}".`
+          });
+        }
+        if (isAttSdkReferenced(context)) {
+          const attDesc = getPlistStringValue(plistContent, "NSUserTrackingUsageDescription");
+          if (!attDesc || attDesc.length < 8 || PLACEHOLDER_REGEX.test(attDesc)) {
+            results.push({
+              id: "MOB-IOS-ATT-DESC",
+              category: "mobile",
+              name: "iOS App Tracking Transparency String",
+              status: "fail",
+              severity: "error",
+              filePath: infoPlistPath,
+              message: "App Tracking Transparency SDK usage detected, but NSUserTrackingUsageDescription is missing or invalid in Info.plist.",
+              remediation: "Add a valid NSUserTrackingUsageDescription key to Info.plist explaining why tracking permission is requested."
+            });
+          }
+        }
+      }
+      if (config2.disallowArbitraryLoads) {
+        const atsRegex = /<key>\s*NSAllowsArbitraryLoads\s*<\/key>\s*<true\s*\/>/i;
+        const atsMatch = atsRegex.exec(plistContent);
+        if (atsMatch) {
+          const loc = getLocationFromIndex(plistContent, atsMatch.index);
+          results.push({
+            id: "MOB-IOS-ATS",
+            category: "mobile",
+            name: "iOS App Transport Security",
+            status: "fail",
+            severity: "error",
+            filePath: infoPlistPath,
+            line: loc.line,
+            column: loc.column,
+            message: `NSAllowsArbitraryLoads is enabled (<true/>) in "${infoPlistPath}" on line ${loc.line}.`,
+            remediation: "Remove NSAllowsArbitraryLoads or restrict exceptions to specific domains via NSExceptionDomains."
+          });
+        } else {
+          results.push({
+            id: "MOB-IOS-ATS",
+            category: "mobile",
+            name: "iOS App Transport Security",
+            status: "pass",
+            severity: "info",
+            filePath: infoPlistPath,
+            message: "NSAllowsArbitraryLoads is not enabled in Info.plist."
+          });
+        }
+      }
+      if (config2.requireNonExemptEncryptionFlag) {
+        const hasEncryptionKey = /<key>\s*ITSAppUsesNonExemptEncryption\s*<\/key>/.test(
+          plistContent
+        );
+        if (!hasEncryptionKey) {
+          results.push({
+            id: "MOB-IOS-ENCRYPTION",
+            category: "mobile",
+            name: "iOS Export Compliance Key",
+            status: "fail",
+            severity: "warning",
+            filePath: infoPlistPath,
+            message: `ITSAppUsesNonExemptEncryption key is not set in "${infoPlistPath}".`,
+            remediation: "Declare ITSAppUsesNonExemptEncryption (<false/> or <true/>) in Info.plist to streamline App Store Connect export compliance."
+          });
+        } else {
+          results.push({
+            id: "MOB-IOS-ENCRYPTION",
+            category: "mobile",
+            name: "iOS Export Compliance Key",
+            status: "pass",
+            severity: "info",
+            filePath: infoPlistPath,
+            message: "ITSAppUsesNonExemptEncryption is declared in Info.plist."
+          });
+        }
+      }
+    }
+  }
+  if (config2.requirePrivacyManifest) {
+    const privacyCandidates = context.files.map((f) => f.relativePath).filter(
+      (p) => !isExcludedIosPath(p) && (p === "PrivacyInfo.xcprivacy" || p.endsWith("/PrivacyInfo.xcprivacy"))
+    );
+    const privacyPath = privacyCandidates.find((p) => p.startsWith("ios/")) ?? privacyCandidates[0];
+    if (!privacyPath) {
+      results.push({
+        id: "MOB-IOS-PRIVACY-MANIFEST",
+        category: "mobile",
+        name: "iOS Privacy Manifest Presence",
+        status: "fail",
+        severity: "error",
+        filePath: "ios/Runner/PrivacyInfo.xcprivacy",
+        message: "No PrivacyInfo.xcprivacy manifest found in the iOS project.",
+        remediation: "Add a valid PrivacyInfo.xcprivacy manifest declaring required-reason APIs and collected data types."
+      });
+    } else {
+      const privacyContent = context.readFile(privacyPath);
+      if (!privacyContent || !privacyContent.includes("<plist") && !privacyContent.includes("NSPrivacy")) {
+        results.push({
+          id: "MOB-IOS-PRIVACY-MANIFEST",
+          category: "mobile",
+          name: "iOS Privacy Manifest Content",
+          status: "fail",
+          severity: "error",
+          filePath: privacyPath,
+          message: `Privacy manifest "${privacyPath}" is empty or does not contain valid plist/privacy declarations.`,
+          remediation: "Populate PrivacyInfo.xcprivacy with valid Apple privacy manifest XML."
+        });
+      } else {
+        results.push({
+          id: "MOB-IOS-PRIVACY-MANIFEST",
+          category: "mobile",
+          name: "iOS Privacy Manifest Presence",
+          status: "pass",
+          severity: "info",
+          filePath: privacyPath,
+          message: `iOS Privacy Manifest found at "${privacyPath}".`
+        });
+      }
+    }
+  }
+  const entitlementFiles = context.files.map((f) => f.relativePath).filter((p) => !isExcludedIosPath(p) && p.endsWith(".entitlements"));
+  if (entitlementFiles.length > 0) {
+    let hasEntitlementFailure = false;
+    const allowedSet = config2.allowedEntitlements ? new Set(config2.allowedEntitlements) : null;
+    for (const entFile of entitlementFiles) {
+      const entContent = context.readFile(entFile);
+      if (!entContent) continue;
+      const apsDevMatch = /<key>\s*aps-environment\s*<\/key>\s*<string>\s*development\s*<\/string>/i.exec(entContent);
+      if (apsDevMatch) {
+        const loc = getLocationFromIndex(entContent, apsDevMatch.index);
+        results.push({
+          id: "MOB-IOS-APS-DEV",
+          category: "mobile",
+          name: "iOS Push Notification Environment",
+          status: "warn",
+          severity: "warning",
+          filePath: entFile,
+          line: loc.line,
+          column: loc.column,
+          message: `Entitlements file "${entFile}" sets aps-environment to "development" on line ${loc.line}.`,
+          remediation: "Ensure release App Store builds sign with production aps-environment (or verify Xcode overrides it during archive)."
+        });
+      }
+      if (allowedSet) {
+        const keyRegex = /<key>\s*([^<\s][^<]*?)\s*<\/key>/g;
+        let keyMatch;
+        while ((keyMatch = keyRegex.exec(entContent)) !== null) {
+          const entKey = keyMatch[1]?.trim();
+          if (!entKey) continue;
+          if (!allowedSet.has(entKey)) {
+            hasEntitlementFailure = true;
+            const loc = getLocationFromIndex(entContent, keyMatch.index);
+            results.push({
+              id: `MOB-IOS-UNAPPROVED-ENTITLEMENT-${entKey.replace(/[^a-zA-Z0-9]/g, "_")}`,
+              category: "mobile",
+              name: `Unapproved iOS Entitlement: ${entKey}`,
+              status: "fail",
+              severity: "error",
+              filePath: entFile,
+              line: loc.line,
+              column: loc.column,
+              message: `Entitlement "${entKey}" in "${entFile}" is not listed in mobile.ios.allowedEntitlements.`,
+              remediation: `Remove "${entKey}" from "${entFile}" or add it to mobile.ios.allowedEntitlements after review.`
+            });
+          }
+        }
+      }
+    }
+    if (!hasEntitlementFailure) {
+      results.push({
+        id: "MOB-IOS-ENTITLEMENTS",
+        category: "mobile",
+        name: "iOS Entitlements Hygiene",
+        status: "pass",
+        severity: "info",
+        filePath: entitlementFiles[0],
+        message: `Validated ${entitlementFiles.length} iOS entitlements file(s).`
+      });
+    }
+  }
+  return { results, meta: meta3 };
+}
+
+// src/checks/mobile/android.ts
+var ANDROID_EXCLUDED_PATH_REGEX = /(?:^|\/)(?:build|\.gradle|androidTest|test)\//i;
+function isExcludedAndroidPath(relPath) {
+  return ANDROID_EXCLUDED_PATH_REGEX.test(relPath);
+}
+function maskPreservingNewlines(match) {
+  return match.replace(/[^\n]/g, " ");
+}
+function stripXmlComments(content) {
+  return content.replace(/<!--[\s\S]*?-->/g, maskPreservingNewlines);
+}
+function stripGradleComments(content) {
+  return content.replace(/\/\*[\s\S]*?\*\//g, maskPreservingNewlines).replace(/(^|[\s;])\/\/[^\n]*/gm, (_m, prefix) => prefix);
+}
+function findManifestPath(context, configuredPath) {
+  if (configuredPath) {
+    return context.hasFile(configuredPath) ? configuredPath : void 0;
+  }
+  const preferred = [
+    "android/app/src/main/AndroidManifest.xml",
+    "app/src/main/AndroidManifest.xml"
+  ];
+  for (const cand of preferred) {
+    if (context.hasFile(cand)) return cand;
+  }
+  return context.files.map((f) => f.relativePath).find((p) => !isExcludedAndroidPath(p) && p.endsWith("src/main/AndroidManifest.xml"));
+}
+function findGradlePath(context, configuredPath) {
+  if (configuredPath) {
+    return context.hasFile(configuredPath) ? configuredPath : void 0;
+  }
+  const preferred = [
+    "android/app/build.gradle.kts",
+    "android/app/build.gradle",
+    "app/build.gradle.kts",
+    "app/build.gradle"
+  ];
+  for (const cand of preferred) {
+    if (context.hasFile(cand)) return cand;
+  }
+  return void 0;
+}
+function runAndroidChecks(context, config2) {
+  if (!config2.enabled) {
+    return { results: [], meta: { detected: false } };
+  }
+  const manifestPath = findManifestPath(context, config2.manifestPath);
+  const gradlePath = findGradlePath(context, config2.gradlePath);
+  if (!manifestPath && !gradlePath && !config2.manifestPath && !config2.gradlePath) {
+    return { results: [], meta: { detected: false } };
+  }
+  const results = [];
+  const meta3 = { detected: true };
+  if (config2.manifestPath && !manifestPath) {
+    results.push({
+      id: "MOB-ANDROID-MANIFEST-MISSING",
+      category: "mobile",
+      name: "AndroidManifest.xml Presence",
+      status: "fail",
+      severity: "error",
+      filePath: config2.manifestPath,
+      message: `Configured AndroidManifest.xml was not found at "${config2.manifestPath}".`,
+      remediation: "Check mobile.android.manifestPath or restore AndroidManifest.xml."
+    });
+  }
+  if (config2.gradlePath && !gradlePath) {
+    results.push({
+      id: "MOB-ANDROID-GRADLE-MISSING",
+      category: "mobile",
+      name: "Android App Gradle File Presence",
+      status: "fail",
+      severity: "error",
+      filePath: config2.gradlePath,
+      message: `Configured Android build.gradle file was not found at "${config2.gradlePath}".`,
+      remediation: "Check mobile.android.gradlePath or restore the app-level build.gradle(.kts)."
+    });
+  }
+  if (manifestPath) {
+    const rawManifest = context.readFile(manifestPath);
+    if (!rawManifest) {
+      results.push({
+        id: "MOB-ANDROID-MANIFEST-READ",
+        category: "mobile",
+        name: "AndroidManifest.xml Readability",
+        status: "fail",
+        severity: "error",
+        filePath: manifestPath,
+        message: `Unable to read AndroidManifest.xml at "${manifestPath}".`,
+        remediation: "Ensure AndroidManifest.xml is readable UTF-8 XML."
+      });
+    } else {
+      const manifest = stripXmlComments(rawManifest);
+      if (config2.disallowDebuggable) {
+        const dbgMatch = /android:debuggable\s*=\s*["']true["']/i.exec(manifest);
+        if (dbgMatch) {
+          const loc = getLocationFromIndex(rawManifest, dbgMatch.index);
+          results.push({
+            id: "MOB-ANDROID-DEBUGGABLE",
+            category: "mobile",
+            name: "Android Debuggable Flag",
+            status: "fail",
+            severity: "error",
+            filePath: manifestPath,
+            line: loc.line,
+            column: loc.column,
+            message: `android:debuggable="true" is set in "${manifestPath}" on line ${loc.line}.`,
+            remediation: 'Remove android:debuggable="true" from AndroidManifest.xml; Google Play rejects debuggable release builds.'
+          });
+        } else {
+          results.push({
+            id: "MOB-ANDROID-DEBUGGABLE",
+            category: "mobile",
+            name: "Android Debuggable Flag",
+            status: "pass",
+            severity: "info",
+            filePath: manifestPath,
+            message: 'android:debuggable="true" is not set in AndroidManifest.xml.'
+          });
+        }
+      }
+      if (config2.disallowCleartextTraffic) {
+        const clearMatch = /android:usesCleartextTraffic\s*=\s*["']true["']/i.exec(manifest);
+        if (clearMatch) {
+          const loc = getLocationFromIndex(rawManifest, clearMatch.index);
+          results.push({
+            id: "MOB-ANDROID-CLEARTEXT",
+            category: "mobile",
+            name: "Android Cleartext Network Traffic",
+            status: "fail",
+            severity: "error",
+            filePath: manifestPath,
+            line: loc.line,
+            column: loc.column,
+            message: `android:usesCleartextTraffic="true" is enabled in "${manifestPath}" on line ${loc.line}.`,
+            remediation: 'Remove android:usesCleartextTraffic="true" or enforce HTTPS via network_security_config.xml.'
+          });
+        } else {
+          results.push({
+            id: "MOB-ANDROID-CLEARTEXT",
+            category: "mobile",
+            name: "Android Cleartext Network Traffic",
+            status: "pass",
+            severity: "info",
+            filePath: manifestPath,
+            message: 'android:usesCleartextTraffic="true" is not set in AndroidManifest.xml.'
+          });
+        }
+      }
+      if (config2.disallowAllowBackup) {
+        const backupMatch = /android:allowBackup\s*=\s*["']true["']/i.exec(manifest);
+        if (backupMatch) {
+          const loc = getLocationFromIndex(rawManifest, backupMatch.index);
+          results.push({
+            id: "MOB-ANDROID-BACKUP",
+            category: "mobile",
+            name: "Android Auto Backup Setting",
+            status: "warn",
+            severity: "warning",
+            filePath: manifestPath,
+            line: loc.line,
+            column: loc.column,
+            message: `android:allowBackup="true" is set in "${manifestPath}" on line ${loc.line}.`,
+            remediation: 'Set android:allowBackup="false" or configure dataExtractionRules to protect sensitive local storage.'
+          });
+        }
+      }
+      const permRegex = /<uses-permission(?:-sdk-23)?\b[^>]*\bandroid:name\s*=\s*["']([^"']+)["'][^>]*>/g;
+      const forbiddenSet = new Set(config2.forbiddenPermissions);
+      const allowedSet = config2.allowedPermissions ? new Set(config2.allowedPermissions) : null;
+      let permMatch;
+      let permCount = 0;
+      let hasPermFailure = false;
+      while ((permMatch = permRegex.exec(manifest)) !== null) {
+        const permName = permMatch[1]?.trim();
+        if (!permName) continue;
+        permCount++;
+        const loc = getLocationFromIndex(rawManifest, permMatch.index);
+        if (forbiddenSet.has(permName)) {
+          hasPermFailure = true;
+          results.push({
+            id: `MOB-ANDROID-FORBIDDEN-PERM-${permName.replace(/[^a-zA-Z0-9]/g, "_")}`,
+            category: "mobile",
+            name: `Forbidden Android Permission: ${permName}`,
+            status: "fail",
+            severity: "error",
+            filePath: manifestPath,
+            line: loc.line,
+            column: loc.column,
+            message: `Forbidden or high-risk permission "${permName}" declared in "${manifestPath}" on line ${loc.line}.`,
+            remediation: `Remove "${permName}" unless Google Play policy review explicitly requires and approves it.`
+          });
+          continue;
+        }
+        if (allowedSet && !allowedSet.has(permName)) {
+          hasPermFailure = true;
+          results.push({
+            id: `MOB-ANDROID-UNAPPROVED-PERM-${permName.replace(/[^a-zA-Z0-9]/g, "_")}`,
+            category: "mobile",
+            name: `Unapproved Android Permission: ${permName}`,
+            status: "fail",
+            severity: "error",
+            filePath: manifestPath,
+            line: loc.line,
+            column: loc.column,
+            message: `Permission "${permName}" in "${manifestPath}" on line ${loc.line} is not in mobile.android.allowedPermissions.`,
+            remediation: `Remove "${permName}" or add it to mobile.android.allowedPermissions after review.`
+          });
+        }
+      }
+      if (!hasPermFailure) {
+        results.push({
+          id: "MOB-ANDROID-PERMISSIONS",
+          category: "mobile",
+          name: "Android Manifest Permissions",
+          status: "pass",
+          severity: "info",
+          filePath: manifestPath,
+          message: `Validated ${permCount} Android permission declaration(s) in "${manifestPath}".`
+        });
+      }
+    }
+  }
+  if (gradlePath) {
+    const rawGradle = context.readFile(gradlePath);
+    if (rawGradle) {
+      const gradle = stripGradleComments(rawGradle);
+      const isLibrary = /com\.android\.library/.test(gradle);
+      const verNameMatch = /\bversionName\s*(?:=|\s)\s*["']([^"']+)["']/.exec(gradle);
+      if (verNameMatch?.[1] && !verNameMatch[1].includes("$")) {
+        meta3.versionName = verNameMatch[1].trim();
+      }
+      const verCodeMatch = /\bversionCode\s*(?:=|\s)\s*(\d+)\b/.exec(gradle);
+      if (verCodeMatch?.[1]) {
+        meta3.versionCode = verCodeMatch[1];
+      }
+      const targetMatch = /\btargetSdk(?:Version)?\s*(?:=|\s)\s*([^\s/\n]+)/.exec(gradle);
+      if (targetMatch?.[1]) {
+        const rawTarget = targetMatch[1].trim();
+        if (/^\d+$/.test(rawTarget)) {
+          const targetNum = Number(rawTarget);
+          const loc = getLocationFromIndex(rawGradle, targetMatch.index);
+          if (targetNum < config2.minTargetSdk) {
+            results.push({
+              id: "MOB-ANDROID-TARGET-SDK",
+              category: "mobile",
+              name: "Android Target SDK Version",
+              status: "fail",
+              severity: "error",
+              filePath: gradlePath,
+              line: loc.line,
+              column: loc.column,
+              message: `Android targetSdk (${targetNum}) in "${gradlePath}" is below required minimum ${config2.minTargetSdk}.`,
+              remediation: `Update targetSdk to at least ${config2.minTargetSdk} to satisfy Google Play target API requirements.`
+            });
+          } else {
+            results.push({
+              id: "MOB-ANDROID-TARGET-SDK",
+              category: "mobile",
+              name: "Android Target SDK Version",
+              status: "pass",
+              severity: "info",
+              filePath: gradlePath,
+              message: `Android targetSdk (${targetNum}) meets minimum ${config2.minTargetSdk}.`
+            });
+          }
+        } else {
+          results.push({
+            id: "MOB-ANDROID-TARGET-SDK",
+            category: "mobile",
+            name: "Android Target SDK Version",
+            status: "pass",
+            severity: "info",
+            filePath: gradlePath,
+            message: `Android targetSdk uses managed reference "${rawTarget}".`
+          });
+        }
+      }
+      if (config2.minSdk !== void 0) {
+        const minMatch = /\bminSdk(?:Version)?\s*(?:=|\s)\s*([^\s/\n]+)/.exec(gradle);
+        if (minMatch?.[1] && /^\d+$/.test(minMatch[1].trim())) {
+          const minNum = Number(minMatch[1].trim());
+          const loc = getLocationFromIndex(rawGradle, minMatch.index);
+          if (minNum < config2.minSdk) {
+            results.push({
+              id: "MOB-ANDROID-MIN-SDK",
+              category: "mobile",
+              name: "Android Min SDK Version",
+              status: "fail",
+              severity: "error",
+              filePath: gradlePath,
+              line: loc.line,
+              column: loc.column,
+              message: `Android minSdk (${minNum}) in "${gradlePath}" is below configured minimum ${config2.minSdk}.`,
+              remediation: `Raise minSdk to at least ${config2.minSdk} in "${gradlePath}".`
+            });
+          } else {
+            results.push({
+              id: "MOB-ANDROID-MIN-SDK",
+              category: "mobile",
+              name: "Android Min SDK Version",
+              status: "pass",
+              severity: "info",
+              filePath: gradlePath,
+              message: `Android minSdk (${minNum}) meets configured minimum ${config2.minSdk}.`
+            });
+          }
+        }
+      }
+      if (!isLibrary) {
+        const appIdMatch = /\bapplicationId\s*(?:=|\s)\s*["']([^"']+)["']/.exec(gradle);
+        if (!appIdMatch?.[1]) {
+          results.push({
+            id: "MOB-ANDROID-APP-ID",
+            category: "mobile",
+            name: "Android Application ID",
+            status: "fail",
+            severity: "error",
+            filePath: gradlePath,
+            message: `Missing applicationId in "${gradlePath}".`,
+            remediation: "Declare a production applicationId in defaultConfig."
+          });
+        } else {
+          const appId = appIdMatch[1].trim();
+          meta3.applicationId = appId;
+          const loc = getLocationFromIndex(rawGradle, appIdMatch.index);
+          if (appId.startsWith("com.example.")) {
+            results.push({
+              id: "MOB-ANDROID-APP-ID",
+              category: "mobile",
+              name: "Android Application ID",
+              status: "fail",
+              severity: "error",
+              filePath: gradlePath,
+              line: loc.line,
+              column: loc.column,
+              message: `Placeholder applicationId "${appId}" detected in "${gradlePath}" on line ${loc.line}.`,
+              remediation: "Replace the com.example.* placeholder with your production reverse-domain applicationId."
+            });
+          } else {
+            results.push({
+              id: "MOB-ANDROID-APP-ID",
+              category: "mobile",
+              name: "Android Application ID",
+              status: "pass",
+              severity: "info",
+              filePath: gradlePath,
+              message: `Android applicationId "${appId}" is configured.`
+            });
+          }
+        }
+      }
+      if (config2.disallowHardcodedSigningSecrets) {
+        const signingRegex = /\b(storePassword|keyPassword)\s*(?:=|\s)\s*["']([^"']+)["']/g;
+        let sigMatch;
+        let hasSigningIssue = false;
+        while ((sigMatch = signingRegex.exec(gradle)) !== null) {
+          const field = sigMatch[1] ?? "storePassword";
+          const value = (sigMatch[2] ?? "").trim();
+          if (value.length === 0) continue;
+          hasSigningIssue = true;
+          const loc = getLocationFromIndex(rawGradle, sigMatch.index);
+          results.push({
+            id: "MOB-ANDROID-SIGNING-SECRET",
+            category: "mobile",
+            name: "Android Signing Credential Hygiene",
+            status: "fail",
+            severity: "error",
+            filePath: gradlePath,
+            line: loc.line,
+            column: loc.column,
+            message: `Hardcoded "${field}" literal detected in "${gradlePath}" on line ${loc.line}.`,
+            remediation: "Load Android signing passwords from environment variables or an untracked key.properties file instead of committing literals."
+          });
+        }
+        if (!hasSigningIssue) {
+          results.push({
+            id: "MOB-ANDROID-SIGNING-SECRET",
+            category: "mobile",
+            name: "Android Signing Credential Hygiene",
+            status: "pass",
+            severity: "info",
+            filePath: gradlePath,
+            message: "No hardcoded signing passwords detected in Gradle configuration."
+          });
+        }
+      }
+    }
+  }
+  return { results, meta: meta3 };
+}
+
+// src/checks/mobile/cross-platform.ts
+var import_yaml2 = __toESM(require_dist(), 1);
+var SEMVER_CORE_REGEX = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
+var FLUTTER_VERSION_REGEX = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+(\d+))?$/;
+var HYGIENE_SCAN_EXTENSIONS = /* @__PURE__ */ new Set([
+  ".dart",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".swift",
+  ".m",
+  ".kt",
+  ".java",
+  ".plist",
+  ".xml",
+  ".json",
+  ".yaml",
+  ".yml"
+]);
+var LOCKFILE_NAMES = /* @__PURE__ */ new Set([
+  "package-lock.json",
+  "pubspec.lock",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "Podfile.lock"
+]);
+function runCrossPlatformChecks(context, config2, platforms, iosMeta, androidMeta) {
+  const results = [];
+  const meta3 = {
+    flutterDetected: false,
+    expoDetected: false
+  };
+  const versionSources = [];
+  const platformSet = new Set(platforms);
+  if (platformSet.has("flutter") && config2.checkFlutterPubspec && context.hasFile("pubspec.yaml")) {
+    meta3.flutterDetected = true;
+    const rawPubspec = context.readFile("pubspec.yaml");
+    if (!rawPubspec) {
+      results.push({
+        id: "MOB-FLUTTER-PUBSPEC",
+        category: "mobile",
+        name: "Flutter pubspec.yaml",
+        status: "fail",
+        severity: "error",
+        filePath: "pubspec.yaml",
+        message: "Failed to read pubspec.yaml.",
+        remediation: "Ensure pubspec.yaml exists and is valid YAML."
+      });
+    } else {
+      let pubspec = null;
+      try {
+        const parsed = (0, import_yaml2.parse)(rawPubspec);
+        pubspec = parsed && typeof parsed === "object" ? parsed : null;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        results.push({
+          id: "MOB-FLUTTER-PUBSPEC",
+          category: "mobile",
+          name: "Flutter pubspec.yaml Syntax",
+          status: "fail",
+          severity: "error",
+          filePath: "pubspec.yaml",
+          message: `Invalid YAML in pubspec.yaml: ${msg}`,
+          remediation: "Fix YAML syntax errors in pubspec.yaml."
+        });
+      }
+      if (pubspec) {
+        const versionStr = typeof pubspec.version === "string" ? pubspec.version.trim() : "";
+        const verMatch = FLUTTER_VERSION_REGEX.exec(versionStr);
+        if (!versionStr || !verMatch) {
+          results.push({
+            id: "MOB-FLUTTER-VERSION",
+            category: "mobile",
+            name: "Flutter App Version",
+            status: "fail",
+            severity: "error",
+            filePath: "pubspec.yaml",
+            message: versionStr ? `pubspec.yaml version "${versionStr}" is not valid X.Y.Z[+build] format.` : 'Missing "version" field in pubspec.yaml.',
+            remediation: "Set pubspec.yaml version using semantic version + build (e.g. 1.2.3+4)."
+          });
+        } else {
+          const baseVersion = versionStr.split("+")[0] ?? versionStr;
+          meta3.appVersion = baseVersion;
+          versionSources.push({ source: "pubspec.yaml", version: baseVersion });
+          if (!verMatch[4]) {
+            results.push({
+              id: "MOB-FLUTTER-VERSION",
+              category: "mobile",
+              name: "Flutter App Version & Build Number",
+              status: "warn",
+              severity: "warning",
+              filePath: "pubspec.yaml",
+              message: `pubspec.yaml version "${versionStr}" is missing a "+<buildNumber>" suffix (e.g. "${versionStr}+1").`,
+              remediation: "Include a build number suffix (+N) in pubspec.yaml so iOS CFBundleVersion and Android versionCode increment cleanly."
+            });
+          } else {
+            results.push({
+              id: "MOB-FLUTTER-VERSION",
+              category: "mobile",
+              name: "Flutter App Version & Build Number",
+              status: "pass",
+              severity: "info",
+              filePath: "pubspec.yaml",
+              message: `Flutter version "${versionStr}" is valid.`
+            });
+          }
+        }
+        if (typeof pubspec.description === "string" && pubspec.description.trim() === "A new Flutter project.") {
+          results.push({
+            id: "MOB-FLUTTER-DESC",
+            category: "mobile",
+            name: "Flutter Package Description",
+            status: "warn",
+            severity: "warning",
+            filePath: "pubspec.yaml",
+            message: 'pubspec.yaml still contains the default "A new Flutter project." description.',
+            remediation: "Update description in pubspec.yaml to describe your application."
+          });
+        }
+      }
+    }
+  }
+  if (platformSet.has("expo") && config2.checkExpoConfig) {
+    const appJson = context.hasFile("app.json") ? context.readJson("app.json") : null;
+    const pkgJson = context.hasFile("package.json") ? context.readJson("package.json") : null;
+    const pkgDeps = pkgJson && typeof pkgJson.dependencies === "object" && pkgJson.dependencies !== null ? pkgJson.dependencies : {};
+    const hasExpoDep = typeof pkgDeps.expo === "string";
+    const hasAppConfigFile = context.hasFile("app.config.json") || context.hasFile("app.config.ts") || context.hasFile("app.config.js");
+    const expoObj = appJson && typeof appJson.expo === "object" && appJson.expo !== null ? appJson.expo : null;
+    if (expoObj || hasAppConfigFile || hasExpoDep) {
+      meta3.expoDetected = true;
+      if (expoObj) {
+        const expoName = typeof expoObj.name === "string" ? expoObj.name.trim() : "";
+        const expoSlug = typeof expoObj.slug === "string" ? expoObj.slug.trim() : "";
+        const expoVersion = typeof expoObj.version === "string" ? expoObj.version.trim() : "";
+        if (!expoName || !expoSlug || !SEMVER_CORE_REGEX.test(expoVersion)) {
+          results.push({
+            id: "MOB-EXPO-META",
+            category: "mobile",
+            name: "Expo App Metadata",
+            status: "fail",
+            severity: "error",
+            filePath: "app.json",
+            message: 'app.json "expo" config must declare non-empty "name", "slug", and SemVer "version".',
+            remediation: "Set expo.name, expo.slug, and expo.version (e.g. 1.0.0) in app.json."
+          });
+        } else {
+          if (!meta3.appVersion) meta3.appVersion = expoVersion;
+          versionSources.push({ source: "app.json (expo.version)", version: expoVersion });
+          if (typeof pkgJson?.version === "string" && SEMVER_CORE_REGEX.test(pkgJson.version)) {
+            versionSources.push({ source: "package.json", version: pkgJson.version });
+          }
+          results.push({
+            id: "MOB-EXPO-META",
+            category: "mobile",
+            name: "Expo App Metadata",
+            status: "pass",
+            severity: "info",
+            filePath: "app.json",
+            message: `Expo app "${expoName}" (${expoSlug}) version ${expoVersion} is valid.`
+          });
+        }
+        const iosObj = typeof expoObj.ios === "object" && expoObj.ios !== null ? expoObj.ios : null;
+        const androidObj = typeof expoObj.android === "object" && expoObj.android !== null ? expoObj.android : null;
+        const missingIds = [];
+        const placeholderIds = [];
+        if (platformSet.has("ios")) {
+          const bundleId = typeof iosObj?.bundleIdentifier === "string" ? iosObj.bundleIdentifier.trim() : "";
+          if (!bundleId) missingIds.push("expo.ios.bundleIdentifier");
+          else if (bundleId.startsWith("com.example.")) placeholderIds.push(bundleId);
+        }
+        if (platformSet.has("android")) {
+          const androidPkg = typeof androidObj?.package === "string" ? androidObj.package.trim() : "";
+          if (!androidPkg) missingIds.push("expo.android.package");
+          else if (androidPkg.startsWith("com.example.")) placeholderIds.push(androidPkg);
+        }
+        if (missingIds.length > 0 || placeholderIds.length > 0) {
+          const parts = [
+            missingIds.length > 0 ? `missing: ${missingIds.join(", ")}` : null,
+            placeholderIds.length > 0 ? `placeholder: ${placeholderIds.join(", ")}` : null
+          ].filter(Boolean);
+          results.push({
+            id: "MOB-EXPO-IDENTIFIERS",
+            category: "mobile",
+            name: "Expo Store Bundle Identifiers",
+            status: "fail",
+            severity: "error",
+            filePath: "app.json",
+            message: `Expo store identifier issues in app.json (${parts.join("; ")}).`,
+            remediation: "Configure production expo.ios.bundleIdentifier and expo.android.package identifiers."
+          });
+        } else {
+          results.push({
+            id: "MOB-EXPO-IDENTIFIERS",
+            category: "mobile",
+            name: "Expo Store Bundle Identifiers",
+            status: "pass",
+            severity: "info",
+            filePath: "app.json",
+            message: "Expo iOS/Android bundle identifiers are configured."
+          });
+        }
+        if (platformSet.has("ios")) {
+          const hasPrivacyConfig = Boolean(
+            iosObj?.privacyManifests && typeof iosObj.privacyManifests === "object"
+          );
+          const hasPrivacyFile = context.files.some(
+            (f) => f.relativePath === "PrivacyInfo.xcprivacy" || f.relativePath.endsWith("/PrivacyInfo.xcprivacy")
+          );
+          if (!hasPrivacyConfig && !hasPrivacyFile) {
+            results.push({
+              id: "MOB-EXPO-PRIVACY",
+              category: "mobile",
+              name: "Expo iOS Privacy Manifest",
+              status: "fail",
+              severity: "error",
+              filePath: "app.json",
+              message: "Neither expo.ios.privacyManifests in app.json nor PrivacyInfo.xcprivacy was found.",
+              remediation: "Configure expo.ios.privacyManifests in app.json or commit ios/<App>/PrivacyInfo.xcprivacy."
+            });
+          } else {
+            results.push({
+              id: "MOB-EXPO-PRIVACY",
+              category: "mobile",
+              name: "Expo iOS Privacy Manifest",
+              status: "pass",
+              severity: "info",
+              filePath: "app.json",
+              message: "Expo iOS privacy manifest configuration detected."
+            });
+          }
+        }
+      }
+    }
+  }
+  if (config2.checkVersionAlignment) {
+    if (iosMeta.version) {
+      versionSources.push({ source: "Info.plist", version: iosMeta.version });
+    }
+    if (androidMeta.versionName) {
+      versionSources.push({
+        source: "build.gradle (versionName)",
+        version: androidMeta.versionName
+      });
+    }
+    if (versionSources.length >= 2) {
+      const distinct = new Set(versionSources.map((s) => s.version));
+      if (distinct.size > 1) {
+        const detailStr = versionSources.map((s) => `${s.source}=${s.version}`).join(", ");
+        results.push({
+          id: "MOB-VERSION-ALIGN",
+          category: "mobile",
+          name: "Cross-Platform Version Alignment",
+          status: "fail",
+          severity: "error",
+          message: `App versions do not match across mobile configs (${detailStr}).`,
+          remediation: "Align version numbers across pubspec.yaml, app.json, Info.plist, and Android Gradle."
+        });
+      } else {
+        results.push({
+          id: "MOB-VERSION-ALIGN",
+          category: "mobile",
+          name: "Cross-Platform Version Alignment",
+          status: "pass",
+          severity: "info",
+          message: `Version "${versionSources[0]?.version}" is aligned across ${versionSources.length} mobile config sources.`
+        });
+      }
+    }
+  }
+  const anyDetected = meta3.flutterDetected || meta3.expoDetected || iosMeta.detected || androidMeta.detected;
+  if (config2.disallowTestKeysAndLocalEndpoints && anyDetected) {
+    const testKeyRegex = /\bpk_test_[0-9a-zA-Z]{24,}\b/g;
+    const localUrlRegex = /\bhttp:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?::\d+)?/gi;
+    let foundHygieneIssue = false;
+    for (const file2 of context.files) {
+      const rel = file2.relativePath;
+      const baseName = rel.split("/").pop() ?? rel;
+      if (LOCKFILE_NAMES.has(baseName) || rel.endsWith(".lock")) continue;
+      if (!HYGIENE_SCAN_EXTENSIONS.has(file2.extension)) continue;
+      if (config2.excludePaths.some((pat) => matchesPattern(rel, pat))) continue;
+      const content = context.readFile(rel);
+      if (!content) continue;
+      testKeyRegex.lastIndex = 0;
+      let keyMatch;
+      while ((keyMatch = testKeyRegex.exec(content)) !== null) {
+        foundHygieneIssue = true;
+        const loc = getLocationFromIndex(content, keyMatch.index);
+        const masked = redactSecret(keyMatch[0]);
+        results.push({
+          id: "MOB-RELEASE-TEST-KEY",
+          category: "mobile",
+          name: "Test Billing Key in Mobile Source",
+          status: "fail",
+          severity: "error",
+          filePath: rel,
+          line: loc.line,
+          column: loc.column,
+          message: `Test publishable key (${masked}) detected in "${rel}" on line ${loc.line}.`,
+          remediation: "Use environment/build-time configuration for live keys in release builds instead of hardcoding pk_test_ keys."
+        });
+      }
+      localUrlRegex.lastIndex = 0;
+      const urlMatch = localUrlRegex.exec(content);
+      if (urlMatch) {
+        foundHygieneIssue = true;
+        const loc = getLocationFromIndex(content, urlMatch.index);
+        results.push({
+          id: "MOB-RELEASE-LOCAL-URL",
+          category: "mobile",
+          name: "Hardcoded Local/Emulator Endpoint",
+          status: "warn",
+          severity: "warning",
+          filePath: rel,
+          line: loc.line,
+          column: loc.column,
+          message: `Hardcoded local/emulator HTTP URL "${urlMatch[0]}" found in "${rel}" on line ${loc.line}.`,
+          remediation: "Replace hardcoded localhost/127.0.0.1/10.0.2.2 URLs with configurable HTTPS production endpoints."
+        });
+      }
+    }
+    if (!foundHygieneIssue) {
+      results.push({
+        id: "MOB-RELEASE-HYGIENE-PASS",
+        category: "mobile",
+        name: "Mobile Release Key & Endpoint Hygiene",
+        status: "pass",
+        severity: "info",
+        message: "No hardcoded test billing keys or local/emulator HTTP endpoints were detected."
+      });
+    }
+  }
+  return { results, meta: meta3 };
+}
+
+// src/checks/mobile/store-compliance.ts
+var STORE_ELIGIBLE_EXTENSIONS = /* @__PURE__ */ new Set([
+  ".dart",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".swift",
+  ".m",
+  ".kt",
+  ".java",
+  ".plist",
+  ".xml",
+  ".json",
+  ".yaml",
+  ".yml",
+  ".md"
+]);
+var STORE_TEST_EXCLUDES = [
+  "test/**",
+  "tests/**",
+  "__tests__/**",
+  "integration_test/**",
+  "*.test.*",
+  "*.spec.*",
+  "*.example",
+  "*.sample",
+  "*.template",
+  "node_modules/**",
+  "dist/**",
+  "build/**",
+  ".dart_tool/**",
+  "Pods/**"
+];
+var IAP_SDK_REGEX = /\b(?:purchases_flutter|react-native-purchases|in_app_purchase|react-native-iap|expo-in-app-purchases|com\.android\.billingclient|SKPaymentQueue|RevenueCat)\b|import\s+StoreKit\b/;
+var RESTORE_PURCHASES_REGEX = /restorePurchases|restoreCompletedTransactions|AppStore\.sync|restore_purchases|restorePurchase|restore\s+purchases/i;
+var SUBSCRIPTION_DISCLOSURE_REGEX = /(?:auto[- ]?renew|cancel\s+anytime|manage\s+subscription|subscription\s+terms|recurring\s+billing|eula)/i;
+var PRIVACY_URL_REGEX = /https:\/\/[^\s"'`<>]*privacy[^\s"'`<>]*/i;
+var TERMS_URL_REGEX = /https:\/\/[^\s"'`<>]*(?:terms|tos|eula)[^\s"'`<>]*/i;
+var SUPPORT_URL_REGEX = /(?:https:\/\/[^\s"'`<>]*(?:support|help|contact)[^\s"'`<>]*|mailto:[^\s"'`<>]+@[^\s"'`<>]+)/i;
+var ACCOUNT_DELETION_REGEX = /(?:delete[_-]?account|account[_-]?deletion|delete\s+account)/i;
+function getEligibleFiles(context, excludePaths) {
+  const result = [];
+  const docSafeExcludes = excludePaths.filter(
+    (p) => p !== "docs/**" && p !== "README.md" && p !== "CHANGELOG.md"
+  );
+  const combinedExcludes = [...STORE_TEST_EXCLUDES, ...docSafeExcludes];
+  for (const file2 of context.files) {
+    const rel = file2.relativePath;
+    if (rel.endsWith(".lock") || rel.endsWith("package-lock.json") || rel === "CHANGELOG.md") {
+      continue;
+    }
+    if (!STORE_ELIGIBLE_EXTENSIONS.has(file2.extension) && !rel.endsWith("Podfile")) {
+      continue;
+    }
+    if (combinedExcludes.some((pat) => matchesPattern(rel, pat))) {
+      continue;
+    }
+    const content = context.readFile(rel);
+    if (content) {
+      result.push({ relativePath: rel, content });
+    }
+  }
+  return result;
+}
+function runStoreComplianceChecks(context, config2, excludePaths, projectDetected) {
+  const results = [];
+  const files = getEligibleFiles(context, excludePaths);
+  if (config2.requirePrivacyPolicyUrl) {
+    const matchFile = files.find((f) => PRIVACY_URL_REGEX.test(f.content));
+    results.push(
+      matchFile ? {
+        id: "MOB-STORE-PRIVACY-URL",
+        category: "mobile",
+        name: "Privacy Policy URL Presence",
+        status: "pass",
+        severity: "info",
+        filePath: matchFile.relativePath,
+        message: `Privacy policy HTTPS URL found in "${matchFile.relativePath}".`
+      } : {
+        id: "MOB-STORE-PRIVACY-URL",
+        category: "mobile",
+        name: "Privacy Policy URL Presence",
+        status: "fail",
+        severity: "error",
+        message: "No HTTPS privacy policy URL was found in application or documentation files.",
+        remediation: "Add an accessible HTTPS privacy policy link in your app settings/paywall and store metadata."
+      }
+    );
+  }
+  if (config2.requireTermsUrl) {
+    const matchFile = files.find((f) => TERMS_URL_REGEX.test(f.content));
+    results.push(
+      matchFile ? {
+        id: "MOB-STORE-TERMS-URL",
+        category: "mobile",
+        name: "Terms of Service / EULA URL Presence",
+        status: "pass",
+        severity: "info",
+        filePath: matchFile.relativePath,
+        message: `Terms/EULA HTTPS URL found in "${matchFile.relativePath}".`
+      } : {
+        id: "MOB-STORE-TERMS-URL",
+        category: "mobile",
+        name: "Terms of Service / EULA URL Presence",
+        status: "fail",
+        severity: "error",
+        message: "No HTTPS Terms of Service / EULA URL was found.",
+        remediation: "Add an HTTPS Terms of Service / EULA link (required for auto-renewable App Store subscriptions)."
+      }
+    );
+  }
+  if (config2.requireSupportUrl) {
+    const matchFile = files.find((f) => SUPPORT_URL_REGEX.test(f.content));
+    results.push(
+      matchFile ? {
+        id: "MOB-STORE-SUPPORT-URL",
+        category: "mobile",
+        name: "Support Contact URL Presence",
+        status: "pass",
+        severity: "info",
+        filePath: matchFile.relativePath,
+        message: `Support URL or contact email found in "${matchFile.relativePath}".`
+      } : {
+        id: "MOB-STORE-SUPPORT-URL",
+        category: "mobile",
+        name: "Support Contact URL Presence",
+        status: "fail",
+        severity: "error",
+        message: "No HTTPS support URL or support mailto address was found.",
+        remediation: "Provide an accessible support URL or contact email in your app/docs."
+      }
+    );
+  }
+  if (config2.requireAccountDeletionReference) {
+    const matchFile = files.find((f) => ACCOUNT_DELETION_REGEX.test(f.content));
+    results.push(
+      matchFile ? {
+        id: "MOB-STORE-ACCOUNT-DELETION",
+        category: "mobile",
+        name: "Account Deletion Flow Reference",
+        status: "pass",
+        severity: "info",
+        filePath: matchFile.relativePath,
+        message: `Account deletion reference found in "${matchFile.relativePath}".`
+      } : {
+        id: "MOB-STORE-ACCOUNT-DELETION",
+        category: "mobile",
+        name: "Account Deletion Flow Reference",
+        status: "fail",
+        severity: "error",
+        message: "No in-app or documented account deletion flow/URL reference was found.",
+        remediation: "Implement and link an account deletion path (App Store Guideline 5.1.1(v) & Google Play Data Safety)."
+      }
+    );
+  }
+  for (const url2 of config2.requiredUrls) {
+    const matchFile = files.find((f) => f.content.includes(url2));
+    const safeId = url2.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
+    results.push(
+      matchFile ? {
+        id: `MOB-STORE-REQ-URL-${safeId}`,
+        category: "mobile",
+        name: `Required Store URL: ${url2}`,
+        status: "pass",
+        severity: "info",
+        filePath: matchFile.relativePath,
+        message: `Required URL "${url2}" found in "${matchFile.relativePath}".`
+      } : {
+        id: `MOB-STORE-REQ-URL-${safeId}`,
+        category: "mobile",
+        name: `Required Store URL: ${url2}`,
+        status: "fail",
+        severity: "error",
+        message: `Required store/legal URL "${url2}" was not found in repository files.`,
+        remediation: `Ensure "${url2}" is referenced in your app UI or store metadata documentation.`
+      }
+    );
+  }
+  if (config2.checkSubscriptions && projectDetected) {
+    const iapFile = files.find((f) => IAP_SDK_REGEX.test(f.content));
+    if (!iapFile) {
+      results.push({
+        id: "MOB-IAP-SKIP",
+        category: "mobile",
+        name: "In-App Purchase & Subscription Guardrails",
+        status: "skip",
+        severity: "info",
+        message: "No mobile IAP or subscription SDK usage detected; skipping IAP guardrails."
+      });
+    } else {
+      if (config2.requireRestorePurchases) {
+        const restoreFile = files.find((f) => RESTORE_PURCHASES_REGEX.test(f.content));
+        results.push(
+          restoreFile ? {
+            id: "MOB-IAP-RESTORE",
+            category: "mobile",
+            name: "Restore Purchases Flow",
+            status: "pass",
+            severity: "info",
+            filePath: restoreFile.relativePath,
+            message: `Restore purchases handling detected in "${restoreFile.relativePath}".`
+          } : {
+            id: "MOB-IAP-RESTORE",
+            category: "mobile",
+            name: "Restore Purchases Flow",
+            status: "fail",
+            severity: "error",
+            filePath: iapFile.relativePath,
+            message: `IAP/subscription SDK detected in "${iapFile.relativePath}", but no restore-purchases flow was found.`,
+            remediation: 'Expose a working "Restore Purchases" button calling restorePurchases / StoreKit sync (App Store Guideline 3.1.1).'
+          }
+        );
+      }
+      if (config2.requireSubscriptionDisclosures) {
+        const disclosureFile = files.find((f) => SUBSCRIPTION_DISCLOSURE_REGEX.test(f.content));
+        results.push(
+          disclosureFile ? {
+            id: "MOB-IAP-DISCLOSURE",
+            category: "mobile",
+            name: "Subscription Terms & Renewal Disclosures",
+            status: "pass",
+            severity: "info",
+            filePath: disclosureFile.relativePath,
+            message: `Subscription renewal/cancellation disclosure text detected in "${disclosureFile.relativePath}".`
+          } : {
+            id: "MOB-IAP-DISCLOSURE",
+            category: "mobile",
+            name: "Subscription Terms & Renewal Disclosures",
+            status: "warn",
+            severity: "warning",
+            filePath: iapFile.relativePath,
+            message: `IAP/subscription SDK detected in "${iapFile.relativePath}", but no auto-renewal or cancellation disclosure wording was found.`,
+            remediation: "Include clear auto-renewal, cancellation, and subscription terms disclosures near your purchase UI."
+          }
+        );
+      }
+    }
+  }
+  return results;
+}
+
+// src/checks/mobile/index.ts
+function runMobileChecks(context, config2) {
+  if (!config2.enabled) {
+    return [];
+  }
+  const results = [];
+  const platformSet = new Set(config2.platforms);
+  const iosRes = platformSet.has("ios") ? runIosChecks(context, config2.ios) : { results: [], meta: { detected: false } };
+  results.push(...iosRes.results);
+  const androidRes = platformSet.has("android") ? runAndroidChecks(context, config2.android) : { results: [], meta: { detected: false } };
+  results.push(...androidRes.results);
+  const crossRes = runCrossPlatformChecks(
+    context,
+    config2.crossPlatform,
+    config2.platforms,
+    iosRes.meta,
+    androidRes.meta
+  );
+  results.push(...crossRes.results);
+  const projectDetected = iosRes.meta.detected || androidRes.meta.detected || crossRes.meta.flutterDetected || crossRes.meta.expoDetected;
+  const storeResults = runStoreComplianceChecks(
+    context,
+    config2.storeCompliance,
+    config2.crossPlatform.excludePaths,
+    projectDetected
+  );
+  results.push(...storeResults);
+  if (!projectDetected && storeResults.length === 0) {
+    results.push({
+      id: "MOB-NO-PROJECT",
+      category: "mobile",
+      name: "Mobile Project Detection",
+      status: "warn",
+      severity: "warning",
+      message: "Mobile compliance checks were enabled, but no iOS, Android, Flutter, or Expo project structure was detected.",
+      remediation: "Disable mobile checks (check-mobile: false) for non-mobile repositories, or set working-directory / custom manifest paths."
+    });
+  }
+  return results;
+}
+
 // src/checks/custom.ts
 function runCustomRules(context, rules) {
   const results = [];
@@ -51412,6 +52842,7 @@ var ReleaseReadinessEngine = class {
     const gitResults = await runGitChecks(context, this.config.git);
     allResults.push(...gitResults);
     allResults.push(...runChecklistChecks(context, this.config.checklist));
+    allResults.push(...runMobileChecks(context, this.config.mobile));
     allResults.push(...runCustomRules(context, this.config.customRules));
     const durationMs = Date.now() - startTime;
     const initialCategorySummary = () => ({
@@ -51430,6 +52861,7 @@ var ReleaseReadinessEngine = class {
       dependencies: initialCategorySummary(),
       git: initialCategorySummary(),
       checklist: initialCategorySummary(),
+      mobile: initialCategorySummary(),
       custom: initialCategorySummary()
     };
     let totalPassed = 0;
@@ -51571,6 +53003,7 @@ var CATEGORY_NAMES = {
   dependencies: "Dependencies",
   git: "Git & Artifacts",
   checklist: "Release Checklist",
+  mobile: "Mobile & Store Compliance",
   custom: "Custom Rules"
 };
 function formatMarkdownReport(report) {

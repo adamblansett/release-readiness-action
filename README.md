@@ -23,6 +23,7 @@ Shipping releases without automated quality gates leads to preventable outages, 
 - **Dependency Hygiene:** Checks for committed lockfiles, detects conflicting multi-manager lockfiles, and supports optional vulnerability audits.
 - **Git & Release Artifacts:** Verifies clean working trees and enforces tag-to-version alignment during release tag workflows.
 - **Release Checklists:** Parses and enforces completed Markdown task items (`- [x]`) in release checklists.
+- **Mobile & App Store Compliance (Opt-In):** Evaluates iOS (`Info.plist`, `PrivacyInfo.xcprivacy`, entitlements, ATS), Android (`AndroidManifest.xml`, permissions, `targetSdk`, signing hygiene), Flutter (`pubspec.yaml`), React Native / Expo (`app.json`), store legal URLs, and subscription/IAP restore-purchase guardrails when enabled.
 
 ---
 
@@ -92,6 +93,8 @@ Omitted inputs defer to your configuration file (`.release-readiness.yml` / `.re
 | `output-format`      | Report output format: `all`, `summary`, `markdown`, `json`, or `console`  |     `all`     |    No    |
 | `create-summary`     | Write GitHub Flavored Markdown summary to GitHub Actions Step Summary     |    `true`     |    No    |
 | `annotate-github`    | Emit inline annotations on GitHub Pull Request diffs for findings         |    `true`     |    No    |
+| `check-mobile`       | Enable opt-in mobile & app store compliance checks                        |    `false`    |    No    |
+| `mobile-platforms`   | Comma-separated mobile platforms (`ios,android,flutter,expo`)             |     `all`     |    No    |
 
 ### Action Outputs
 
@@ -192,6 +195,32 @@ reporting:
   format: all
   annotateGitHub: true
   createSummary: true
+
+mobile:
+  enabled: false # Set true (or check-mobile: true) for iOS/Android/Flutter/Expo repos
+  platforms:
+    - ios
+    - android
+    - flutter
+    - expo
+  ios:
+    requirePrivacyManifest: true
+    requireUsageDescriptions: true
+    disallowArbitraryLoads: true
+  android:
+    minTargetSdk: 35
+    disallowDebuggable: true
+    disallowCleartextTraffic: true
+    disallowHardcodedSigningSecrets: true
+  crossPlatform:
+    checkVersionAlignment: true
+    disallowTestKeysAndLocalEndpoints: true
+  storeCompliance:
+    requirePrivacyPolicyUrl: false
+    requireTermsUrl: false
+    requireAccountDeletionReference: false
+    checkSubscriptions: true
+    requireRestorePurchases: true
 ```
 
 ---
@@ -268,6 +297,27 @@ If your project includes a `RELEASE_CHECKLIST.md` or `.github/release-checklist.
 ```
 
 If any item is left uncompleted (`- [ ]`), the action reports an actionable failure indicating the exact file and line number.
+
+---
+
+## 📱 Mobile & App Store Compliance (Opt-In)
+
+Mobile checks are **disabled by default** (`mobile.enabled: false`) so web, backend, and library repositories incur zero noise or overhead. For iOS, Android, Flutter, or React Native / Expo apps, enable them via workflow input or `.release-readiness.yml`:
+
+```yaml
+- name: Evaluate Mobile & Store Compliance
+  uses: adamblansett/release-readiness-action@v1
+  with:
+    check-mobile: true
+    mobile-platforms: ios,android,flutter
+```
+
+When enabled, the mobile module checks:
+
+- **iOS:** `Info.plist` versions, `PrivacyInfo.xcprivacy` manifest presence/content, non-empty `NS*UsageDescription` purpose strings, `NSUserTrackingUsageDescription` when ATT SDKs are used, `NSAllowsArbitraryLoads` ATS guard, and `.entitlements` allowlists / push environment.
+- **Android:** `AndroidManifest.xml` release flags (`android:debuggable`, `android:usesCleartextTraffic`, `android:allowBackup`), forbidden/allowed permissions, Gradle `targetSdk` / `minSdk` minimums, non-placeholder `applicationId`, and hardcoded signing passwords.
+- **Flutter & Expo:** `pubspec.yaml` SemVer+build validation, Expo `app.json` metadata/bundle IDs/privacy config, cross-platform version alignment, and release hygiene (`pk_test_*` keys, hardcoded `localhost`/`10.0.2.2` URLs).
+- **Store & IAP Guardrails:** Optional Privacy Policy, Terms/EULA, Support, Account Deletion, and custom required URL checks, plus automatic `restorePurchases` and subscription disclosure checks when RevenueCat / StoreKit / Play Billing SDKs are detected.
 
 ---
 

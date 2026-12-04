@@ -15,6 +15,7 @@ import { runScriptChecks } from '../checks/scripts.js';
 import { runDependencyChecks } from '../checks/dependencies.js';
 import { runGitChecks } from '../checks/git.js';
 import { runChecklistChecks } from '../checks/checklist.js';
+import { runMobileChecks } from '../checks/mobile/index.js';
 import { runCustomRules } from '../checks/custom.js';
 import { getUntrackedGitFiles } from '../utils/git.js';
 
@@ -80,6 +81,9 @@ export class ReleaseReadinessEngine {
     // Release checklist checks
     allResults.push(...runChecklistChecks(context, this.config.checklist));
 
+    // Mobile & store compliance checks (opt-in)
+    allResults.push(...runMobileChecks(context, this.config.mobile));
+
     // Custom rules
     allResults.push(...runCustomRules(context, this.config.customRules));
 
@@ -103,6 +107,7 @@ export class ReleaseReadinessEngine {
       dependencies: initialCategorySummary(),
       git: initialCategorySummary(),
       checklist: initialCategorySummary(),
+      mobile: initialCategorySummary(),
       custom: initialCategorySummary(),
     };
 

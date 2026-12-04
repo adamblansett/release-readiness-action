@@ -64,4 +64,16 @@ describe('GitHub Action Inputs Parsing', () => {
     expect(inputs.overrides.scripts?.commands?.[0]?.command).toBe('npm');
     expect(inputs.overrides.scripts?.commands?.[0]?.args).toEqual(['run', 'test']);
   });
+
+  it('maps check-mobile and mobile-platforms inputs and validates invalid platforms', () => {
+    process.env['INPUT_CHECK-MOBILE'] = 'true';
+    process.env['INPUT_MOBILE-PLATFORMS'] = 'ios, android';
+
+    const inputs = parseActionInputs();
+    expect(inputs.overrides.mobile?.enabled).toBe(true);
+    expect(inputs.overrides.mobile?.platforms).toEqual(['ios', 'android']);
+
+    process.env['INPUT_MOBILE-PLATFORMS'] = 'ios,blackberry';
+    expect(() => parseActionInputs()).toThrow(/Invalid "mobile-platforms"/);
+  });
 });

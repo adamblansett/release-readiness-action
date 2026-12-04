@@ -27,6 +27,7 @@ const mockReport: ReadinessReport = {
     dependencies: { total: 1, passed: 1, warnings: 0, errors: 0, skipped: 0 },
     git: { total: 1, passed: 1, warnings: 0, errors: 0, skipped: 0 },
     checklist: { total: 0, passed: 0, warnings: 0, errors: 0, skipped: 0 },
+    mobile: { total: 0, passed: 0, warnings: 0, errors: 0, skipped: 0 },
     custom: { total: 0, passed: 0, warnings: 0, errors: 0, skipped: 0 },
   },
   results: [

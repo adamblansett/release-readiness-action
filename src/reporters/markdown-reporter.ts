@@ -16,6 +16,7 @@ const CATEGORY_NAMES: Record<Category, string> = {
   dependencies: 'Dependencies',
   git: 'Git & Artifacts',
   checklist: 'Release Checklist',
+  mobile: 'Mobile & Store Compliance',
   custom: 'Custom Rules',
 };
 

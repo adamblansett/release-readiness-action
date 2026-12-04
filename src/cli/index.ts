@@ -56,6 +56,15 @@ dependencies:
 
 git:
   checkUncommitted: false
+
+# Opt-in mobile & app store compliance checks (disabled by default)
+# mobile:
+#   enabled: true
+#   platforms:
+#     - ios
+#     - android
+#     - flutter
+#     - expo
 `;
 
 export async function runCli(): Promise<void> {
@@ -71,6 +80,11 @@ export async function runCli(): Promise<void> {
     .option('--execute-scripts', 'Execute configured scripts (safe opt-in)', false)
     .option('--check-uncommitted', 'Fail if git working tree has uncommitted changes', false)
     .option('--no-secrets', 'Disable secret scanning')
+    .option('--mobile', 'Enable opt-in mobile and app store compliance checks', false)
+    .option(
+      '--mobile-platforms <platforms>',
+      'Comma-separated mobile platforms: ios, android, flutter, expo',
+    )
     .option('--json', 'Output report as JSON')
     .option('--markdown', 'Output report as Markdown')
     .option('--init', 'Generate a starter .release-readiness.yml config file');
@@ -103,6 +117,24 @@ export async function runCli(): Promise<void> {
     }
     if (opts.checkUncommitted) {
       overrides.git = { checkUncommitted: true };
+    }
+    if (opts.mobile || opts.mobilePlatforms !== undefined) {
+      const mobileOverrides: Partial<
+        NonNullable<import('../config/schema.js').RawReleaseReadinessConfig['mobile']>
+      > = {};
+      if (opts.mobile) {
+        mobileOverrides.enabled = true;
+      }
+      if (typeof opts.mobilePlatforms === 'string') {
+        const parsed = opts.mobilePlatforms
+          .split(',')
+          .map((s: string) => s.trim().toLowerCase())
+          .filter((s: string) => s.length > 0);
+        if (parsed.length > 0) {
+          mobileOverrides.platforms = parsed as Array<'ios' | 'android' | 'flutter' | 'expo'>;
+        }
+      }
+      overrides.mobile = mobileOverrides;
     }
 
     const { config, configFilePath } = loadConfig({

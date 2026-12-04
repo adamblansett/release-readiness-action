@@ -3,7 +3,7 @@
  */
 export type Severity = 'error' | 'warning' | 'info';
 export type Status = 'pass' | 'fail' | 'warn' | 'skip';
-export type Category = 'structure' | 'documentation' | 'package' | 'scripts' | 'secrets' | 'dependencies' | 'git' | 'checklist' | 'custom';
+export type Category = 'structure' | 'documentation' | 'package' | 'scripts' | 'secrets' | 'dependencies' | 'git' | 'checklist' | 'mobile' | 'custom';
 export interface CheckResult {
     /** Unique identifier for the check (e.g. STRUC001, SEC001, PKG002) */
     id: string;

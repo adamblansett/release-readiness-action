@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- Opt-in **Mobile & Store Compliance** check category (`mobile.enabled: false` by default so non-mobile repositories incur zero overhead or warnings):
+  - **iOS (`src/checks/mobile/ios.ts`):** `Info.plist` presence and `CFBundleShortVersionString`/`CFBundleVersion` validation, `PrivacyInfo.xcprivacy` validation, `NS*UsageDescription` purpose string checks (plus App Tracking Transparency `NSUserTrackingUsageDescription` enforcement), `NSAllowsArbitraryLoads` ATS guard, optional `ITSAppUsesNonExemptEncryption` check, and `.entitlements` inspection (`aps-environment` and `allowedEntitlements` allowlisting).
+  - **Android (`src/checks/mobile/android.ts`):** `AndroidManifest.xml` checks for `android:debuggable`, `android:usesCleartextTraffic`, optional `android:allowBackup`, and permission allowlist/denylist rules (`QUERY_ALL_PACKAGES`, `REQUEST_INSTALL_PACKAGES`, `MANAGE_EXTERNAL_STORAGE`); Gradle checks for `targetSdk` minimum (default `35`), optional `minSdk`, non-placeholder `applicationId`, and hardcoded signing password detection.
+  - **Flutter & React Native / Expo (`src/checks/mobile/cross-platform.ts`):** `pubspec.yaml` SemVer + build number validation, Expo `app.json` metadata/identifier/privacy validation, cross-platform version alignment, and release hygiene scanning for test billing keys (`pk_test_*`) and hardcoded local/emulator HTTP endpoints.
+  - **Store & Subscription/IAP Guardrails (`src/checks/mobile/store-compliance.ts`):** Optional Privacy Policy, Terms/EULA, Support, Account Deletion, and custom required URL checks, plus automatic RevenueCat/StoreKit/Google Play Billing `restorePurchases` and subscription disclosure guardrails when an IAP SDK is present.
+- Added `check-mobile` and `mobile-platforms` GitHub Action inputs and `--mobile` / `--mobile-platforms` CLI options.
+
 ## [1.0.3] - 2026-11-20
 
 ### Changed

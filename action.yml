@@ -46,6 +46,12 @@ inputs:
   annotate-github:
     description: 'Emit inline GitHub Action PR annotations for errors and warnings (default: true)'
     required: false
+  check-mobile:
+    description: 'Enable opt-in mobile and app store compliance checks (iOS, Android, Flutter, Expo) (default: false)'
+    required: false
+  mobile-platforms:
+    description: 'Comma-separated list of mobile platforms to evaluate: ios, android, flutter, expo (default: all)'
+    required: false
 
 outputs:
   passed:

@@ -45,6 +45,28 @@ export function parseActionInputs(): ActionInputs {
   const auditDependencies = parseBooleanInput('audit-dependencies');
   const createSummaryInput = parseBooleanInput('create-summary');
   const annotateGitHubInput = parseBooleanInput('annotate-github');
+  const checkMobile = parseBooleanInput('check-mobile');
+  const mobilePlatformsRaw = parseStringInput('mobile-platforms');
+
+  const VALID_MOBILE_PLATFORMS = new Set(['ios', 'android', 'flutter', 'expo']);
+  type MobilePlatform = 'ios' | 'android' | 'flutter' | 'expo';
+  let mobilePlatforms: MobilePlatform[] | undefined;
+  if (mobilePlatformsRaw !== undefined) {
+    const parsedPlatforms = mobilePlatformsRaw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length > 0);
+    for (const p of parsedPlatforms) {
+      if (!VALID_MOBILE_PLATFORMS.has(p)) {
+        throw new Error(
+          `Invalid "mobile-platforms" value "${p}". Expected comma-separated values from: ios, android, flutter, expo.`,
+        );
+      }
+    }
+    if (parsedPlatforms.length > 0) {
+      mobilePlatforms = parsedPlatforms as MobilePlatform[];
+    }
+  }
 
   const rawFormat = parseStringInput('output-format')?.toLowerCase();
   let parsedFormat: ActionInputs['outputFormat'] | undefined;
@@ -121,6 +143,17 @@ export function parseActionInputs(): ActionInputs {
   }
   if (Object.keys(reportingOverrides).length > 0) {
     overrides.reporting = reportingOverrides;
+  }
+
+  const mobileOverrides: Partial<NonNullable<RawReleaseReadinessConfig['mobile']>> = {};
+  if (checkMobile !== undefined) {
+    mobileOverrides.enabled = checkMobile;
+  }
+  if (mobilePlatforms !== undefined) {
+    mobileOverrides.platforms = mobilePlatforms;
+  }
+  if (Object.keys(mobileOverrides).length > 0) {
+    overrides.mobile = mobileOverrides;
   }
 
   return {

@@ -169,6 +169,86 @@ export const ReleaseReadinessConfigSchema = z
       })
       .prefault({}),
 
+    mobile: z
+      .object({
+        enabled: z.boolean().default(false),
+        platforms: z
+          .array(z.enum(['ios', 'android', 'flutter', 'expo']))
+          .max(10)
+          .default(['ios', 'android', 'flutter', 'expo']),
+        ios: z
+          .object({
+            enabled: z.boolean().default(true),
+            infoPlistPath: z.string().max(1024).optional(),
+            requirePrivacyManifest: z.boolean().default(true),
+            requireUsageDescriptions: z.boolean().default(true),
+            requireNonExemptEncryptionFlag: z.boolean().default(false),
+            disallowArbitraryLoads: z.boolean().default(true),
+            allowedEntitlements: z.array(z.string().max(256)).max(100).optional(),
+          })
+          .prefault({}),
+        android: z
+          .object({
+            enabled: z.boolean().default(true),
+            manifestPath: z.string().max(1024).optional(),
+            gradlePath: z.string().max(1024).optional(),
+            minTargetSdk: z.number().int().positive().max(100).default(35),
+            minSdk: z.number().int().positive().max(100).optional(),
+            disallowDebuggable: z.boolean().default(true),
+            disallowCleartextTraffic: z.boolean().default(true),
+            disallowAllowBackup: z.boolean().default(false),
+            disallowHardcodedSigningSecrets: z.boolean().default(true),
+            allowedPermissions: z.array(z.string().max(256)).max(200).optional(),
+            forbiddenPermissions: z
+              .array(z.string().max(256))
+              .max(100)
+              .default([
+                'android.permission.QUERY_ALL_PACKAGES',
+                'android.permission.REQUEST_INSTALL_PACKAGES',
+                'android.permission.MANAGE_EXTERNAL_STORAGE',
+              ]),
+          })
+          .prefault({}),
+        crossPlatform: z
+          .object({
+            checkFlutterPubspec: z.boolean().default(true),
+            checkExpoConfig: z.boolean().default(true),
+            checkVersionAlignment: z.boolean().default(true),
+            disallowTestKeysAndLocalEndpoints: z.boolean().default(true),
+            excludePaths: z
+              .array(z.string().max(1024))
+              .max(500)
+              .default([
+                'test/**',
+                'tests/**',
+                '__tests__/**',
+                'integration_test/**',
+                '*.test.*',
+                '*.spec.*',
+                '*.example',
+                '*.sample',
+                '*.template',
+                'docs/**',
+                'README.md',
+                'CHANGELOG.md',
+              ]),
+          })
+          .prefault({}),
+        storeCompliance: z
+          .object({
+            requiredUrls: z.array(z.string().max(1024)).max(50).default([]),
+            requirePrivacyPolicyUrl: z.boolean().default(false),
+            requireTermsUrl: z.boolean().default(false),
+            requireSupportUrl: z.boolean().default(false),
+            requireAccountDeletionReference: z.boolean().default(false),
+            checkSubscriptions: z.boolean().default(true),
+            requireRestorePurchases: z.boolean().default(true),
+            requireSubscriptionDisclosures: z.boolean().default(true),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
+
     customRules: z.array(CustomRuleSchema).max(500).default([]),
   })
   .strict(); // Strict mode ensures unknown configuration options fail safely and are not ignored
