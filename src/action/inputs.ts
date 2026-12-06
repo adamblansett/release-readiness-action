@@ -45,6 +45,7 @@ export function parseActionInputs(): ActionInputs {
   const auditDependencies = parseBooleanInput('audit-dependencies');
   const createSummaryInput = parseBooleanInput('create-summary');
   const annotateGitHubInput = parseBooleanInput('annotate-github');
+  const sarifFileInput = parseStringInput('sarif-file');
   const checkMobile = parseBooleanInput('check-mobile');
   const mobilePlatformsRaw = parseStringInput('mobile-platforms');
 
@@ -140,6 +141,9 @@ export function parseActionInputs(): ActionInputs {
   }
   if (annotateGitHubInput !== undefined) {
     reportingOverrides.annotateGitHub = annotateGitHubInput;
+  }
+  if (sarifFileInput !== undefined) {
+    reportingOverrides.sarifFile = sarifFileInput;
   }
   if (Object.keys(reportingOverrides).length > 0) {
     overrides.reporting = reportingOverrides;

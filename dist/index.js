@@ -1,5 +1,5 @@
 // src/version.ts
-var PACKAGE_VERSION = "1.1.0";
+var PACKAGE_VERSION = "1.2.0";
 
 // src/config/schema.ts
 import { z } from "zod";
@@ -128,6 +128,7 @@ var ReleaseReadinessConfigSchema = z.object({
     format: z.enum(["all", "summary", "markdown", "json", "console"]).default("all"),
     summaryFile: z.string().optional(),
     jsonOutputFile: z.string().optional(),
+    sarifFile: z.string().optional(),
     annotateGitHub: z.boolean().default(true),
     createSummary: z.boolean().default(true)
   }).prefault({}),
@@ -3843,6 +3844,69 @@ function formatJsonReport(report, space = 2) {
   return JSON.stringify(report, null, space);
 }
 
+// src/reporters/sarif-reporter.ts
+function mapSarifLevel(result) {
+  if (result.severity === "error") return "error";
+  if (result.severity === "warning") return "warning";
+  return "note";
+}
+function formatSarifReport(report, space = 2) {
+  const actionable = report.results.filter((r) => r.status === "fail" || r.status === "warn");
+  const rulesMap = /* @__PURE__ */ new Map();
+  for (const r of actionable) {
+    if (!rulesMap.has(r.id)) {
+      rulesMap.set(r.id, {
+        id: r.id,
+        name: r.name,
+        shortDescription: { text: r.name },
+        fullDescription: { text: r.remediation || r.message },
+        defaultConfiguration: { level: mapSarifLevel(r) },
+        properties: { category: r.category }
+      });
+    }
+  }
+  const sarifResults = actionable.map((r) => ({
+    ruleId: r.id,
+    level: mapSarifLevel(r),
+    message: {
+      text: r.remediation ? `${r.message} Remediation: ${r.remediation}` : r.message
+    },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: {
+            uri: (r.filePath || "package.json").replaceAll("\\", "/")
+          },
+          ...r.line ? {
+            region: {
+              startLine: r.line,
+              ...r.column ? { startColumn: r.column } : {}
+            }
+          } : {}
+        }
+      }
+    ]
+  }));
+  const sarif = {
+    $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/Schemata/sarif-schema-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "release-readiness-action",
+            version: PACKAGE_VERSION,
+            informationUri: "https://github.com/adamblansett/release-readiness-action",
+            rules: Array.from(rulesMap.values())
+          }
+        },
+        results: sarifResults
+      }
+    ]
+  };
+  return JSON.stringify(sarif, null, space);
+}
+
 // src/reporters/terminal-reporter.ts
 import pc from "picocolors";
 var STATUS_ICONS = {
@@ -3954,6 +4018,7 @@ export {
   executeSubprocess,
   formatJsonReport,
   formatMarkdownReport,
+  formatSarifReport,
   formatTerminalReport,
   getCurrentGitBranch,
   getCurrentGitTag,

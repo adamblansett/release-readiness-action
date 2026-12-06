@@ -125,6 +125,7 @@ export declare const ReleaseReadinessConfigSchema: z.ZodObject<{
         }>>;
         summaryFile: z.ZodOptional<z.ZodString>;
         jsonOutputFile: z.ZodOptional<z.ZodString>;
+        sarifFile: z.ZodOptional<z.ZodString>;
         annotateGitHub: z.ZodDefault<z.ZodBoolean>;
         createSummary: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strip>>;

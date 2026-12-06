@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { stripVTControlCharacters } from 'node:util';
 import { formatMarkdownReport } from '../../src/reporters/markdown-reporter.js';
 import { formatJsonReport } from '../../src/reporters/json-reporter.js';
+import { formatSarifReport } from '../../src/reporters/sarif-reporter.js';
 import { formatTerminalReport } from '../../src/reporters/terminal-reporter.js';
 import type { ReadinessReport } from '../../src/types/index.js';
 
@@ -90,6 +91,20 @@ describe('Reporters', () => {
       expect(term).toContain('Total: 10');
       expect(term).toContain('Errors: 1');
       expect(term).toContain('Remediation: Build the package before evaluating readiness.');
+    });
+  });
+
+  describe('SARIF Reporter', () => {
+    it('outputs valid SARIF 2.1.0 schema with actionable results', () => {
+      const sarif = JSON.parse(formatSarifReport(mockReport));
+
+      expect(sarif.version).toBe('2.1.0');
+      expect(sarif.runs).toHaveLength(1);
+      expect(sarif.runs[0].tool.driver.name).toBe('release-readiness-action');
+      expect(sarif.runs[0].tool.driver.rules).toHaveLength(2);
+      expect(sarif.runs[0].results).toHaveLength(2);
+      expect(sarif.runs[0].results[0].ruleId).toBe('PKG-ENTRY-MISSING');
+      expect(sarif.runs[0].results[0].level).toBe('error');
     });
   });
 });

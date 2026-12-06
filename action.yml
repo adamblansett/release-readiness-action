@@ -46,6 +46,9 @@ inputs:
   annotate-github:
     description: 'Emit inline GitHub Action PR annotations for errors and warnings (default: true)'
     required: false
+  sarif-file:
+    description: 'Optional relative path to write a SARIF v2.1.0 report file'
+    required: false
   check-mobile:
     description: 'Enable opt-in mobile and app store compliance checks (iOS, Android, Flutter, Expo) (default: false)'
     required: false
@@ -66,6 +69,8 @@ outputs:
     description: 'Structured JSON evaluation report'
   report-markdown:
     description: 'Markdown summary of the evaluation report'
+  report-sarif:
+    description: 'SARIF v2.1.0 JSON report output'
 
 runs:
   using: 'node24'

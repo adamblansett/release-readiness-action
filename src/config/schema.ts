@@ -164,6 +164,7 @@ export const ReleaseReadinessConfigSchema = z
         format: z.enum(['all', 'summary', 'markdown', 'json', 'console']).default('all'),
         summaryFile: z.string().optional(),
         jsonOutputFile: z.string().optional(),
+        sarifFile: z.string().optional(),
         annotateGitHub: z.boolean().default(true),
         createSummary: z.boolean().default(true),
       })

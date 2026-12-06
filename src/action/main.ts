@@ -7,6 +7,7 @@ import { ReleaseReadinessEngine } from '../core/engine.js';
 import { formatTerminalReport } from '../reporters/terminal-reporter.js';
 import { formatMarkdownReport } from '../reporters/markdown-reporter.js';
 import { formatJsonReport } from '../reporters/json-reporter.js';
+import { formatSarifReport } from '../reporters/sarif-reporter.js';
 import { writeGitHubSummaryAndAnnotations } from '../reporters/github-summary.js';
 import { isPathInside } from '../utils/path-utils.js';
 
@@ -36,6 +37,7 @@ export async function runAction(): Promise<void> {
 
     const markdownReport = formatMarkdownReport(report);
     const jsonReport = formatJsonReport(report);
+    const sarifReport = formatSarifReport(report);
 
     // 4. Output report according to configured reporting format
     const outputFormat = config.reporting.format;
@@ -74,6 +76,17 @@ export async function runAction(): Promise<void> {
       writeFileSync(jsonPath, jsonReport, 'utf-8');
     }
 
+    if (config.reporting.sarifFile) {
+      const sarifPath = resolve(config.workingDirectory, config.reporting.sarifFile);
+      if (!isPathInside(config.workingDirectory, sarifPath)) {
+        throw new Error(
+          `Configured reporting.sarifFile "${config.reporting.sarifFile}" resolves outside the working directory.`,
+        );
+      }
+      mkdirSync(dirname(sarifPath), { recursive: true });
+      writeFileSync(sarifPath, sarifReport, 'utf-8');
+    }
+
     // 6. Output GitHub Step Summary and PR annotations
     await writeGitHubSummaryAndAnnotations(report, {
       createSummary: config.reporting.createSummary,
@@ -89,6 +102,7 @@ export async function runAction(): Promise<void> {
     core.setOutput('warnings-count', String(report.summary.warnings));
     core.setOutput('report-json', jsonReport);
     core.setOutput('report-markdown', markdownReport);
+    core.setOutput('report-sarif', sarifReport);
 
     // 8. Fail action if readiness requirements not met
     if (!report.passed) {

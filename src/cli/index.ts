@@ -9,6 +9,7 @@ import { ReleaseReadinessEngine } from '../core/engine.js';
 import { formatTerminalReport } from '../reporters/terminal-reporter.js';
 import { formatMarkdownReport } from '../reporters/markdown-reporter.js';
 import { formatJsonReport } from '../reporters/json-reporter.js';
+import { formatSarifReport } from '../reporters/sarif-reporter.js';
 
 const STARTER_CONFIG_YAML = `# Release Readiness Action Configuration
 # https://github.com/adamblansett/release-readiness-action
@@ -87,6 +88,7 @@ export async function runCli(): Promise<void> {
     )
     .option('--json', 'Output report as JSON')
     .option('--markdown', 'Output report as Markdown')
+    .option('--sarif <path>', 'Write SARIF v2.1.0 report to file')
     .option('--init', 'Generate a starter .release-readiness.yml config file');
 
   program.parse(process.argv);
@@ -149,6 +151,10 @@ export async function runCli(): Promise<void> {
 
     const engine = new ReleaseReadinessEngine(config);
     const report = await engine.evaluate();
+
+    if (opts.sarif) {
+      writeFileSync(resolve(opts.cwd, opts.sarif), formatSarifReport(report), 'utf-8');
+    }
 
     if (opts.json) {
       console.log(formatJsonReport(report));

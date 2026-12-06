@@ -27093,6 +27093,7 @@ function parseActionInputs() {
   const auditDependencies = parseBooleanInput("audit-dependencies");
   const createSummaryInput = parseBooleanInput("create-summary");
   const annotateGitHubInput = parseBooleanInput("annotate-github");
+  const sarifFileInput = parseStringInput("sarif-file");
   const checkMobile = parseBooleanInput("check-mobile");
   const mobilePlatformsRaw = parseStringInput("mobile-platforms");
   const VALID_MOBILE_PLATFORMS = /* @__PURE__ */ new Set(["ios", "android", "flutter", "expo"]);
@@ -27163,6 +27164,9 @@ function parseActionInputs() {
   }
   if (annotateGitHubInput !== void 0) {
     reportingOverrides.annotateGitHub = annotateGitHubInput;
+  }
+  if (sarifFileInput !== void 0) {
+    reportingOverrides.sarifFile = sarifFileInput;
   }
   if (Object.keys(reportingOverrides).length > 0) {
     overrides.reporting = reportingOverrides;
@@ -47035,6 +47039,7 @@ var ReleaseReadinessConfigSchema = external_exports.object({
     format: external_exports.enum(["all", "summary", "markdown", "json", "console"]).default("all"),
     summaryFile: external_exports.string().optional(),
     jsonOutputFile: external_exports.string().optional(),
+    sarifFile: external_exports.string().optional(),
     annotateGitHub: external_exports.boolean().default(true),
     createSummary: external_exports.boolean().default(true)
   }).prefault({}),
@@ -50799,6 +50804,72 @@ function formatJsonReport(report, space = 2) {
   return JSON.stringify(report, null, space);
 }
 
+// src/version.ts
+var PACKAGE_VERSION = "1.2.0";
+
+// src/reporters/sarif-reporter.ts
+function mapSarifLevel(result) {
+  if (result.severity === "error") return "error";
+  if (result.severity === "warning") return "warning";
+  return "note";
+}
+function formatSarifReport(report, space = 2) {
+  const actionable = report.results.filter((r) => r.status === "fail" || r.status === "warn");
+  const rulesMap = /* @__PURE__ */ new Map();
+  for (const r of actionable) {
+    if (!rulesMap.has(r.id)) {
+      rulesMap.set(r.id, {
+        id: r.id,
+        name: r.name,
+        shortDescription: { text: r.name },
+        fullDescription: { text: r.remediation || r.message },
+        defaultConfiguration: { level: mapSarifLevel(r) },
+        properties: { category: r.category }
+      });
+    }
+  }
+  const sarifResults = actionable.map((r) => ({
+    ruleId: r.id,
+    level: mapSarifLevel(r),
+    message: {
+      text: r.remediation ? `${r.message} Remediation: ${r.remediation}` : r.message
+    },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: {
+            uri: (r.filePath || "package.json").replaceAll("\\", "/")
+          },
+          ...r.line ? {
+            region: {
+              startLine: r.line,
+              ...r.column ? { startColumn: r.column } : {}
+            }
+          } : {}
+        }
+      }
+    ]
+  }));
+  const sarif = {
+    $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/Schemata/sarif-schema-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "release-readiness-action",
+            version: PACKAGE_VERSION,
+            informationUri: "https://github.com/adamblansett/release-readiness-action",
+            rules: Array.from(rulesMap.values())
+          }
+        },
+        results: sarifResults
+      }
+    ]
+  };
+  return JSON.stringify(sarif, null, space);
+}
+
 // src/reporters/github-summary.ts
 async function writeGitHubSummaryAndAnnotations(report, options = {}) {
   const { createSummary = true, annotateGitHub = true } = options;
@@ -50851,6 +50922,7 @@ async function runAction() {
     const report = await engine.evaluate();
     const markdownReport = formatMarkdownReport(report);
     const jsonReport = formatJsonReport(report);
+    const sarifReport = formatSarifReport(report);
     const outputFormat = config2.reporting.format;
     if (outputFormat === "all" || outputFormat === "console") {
       console.log(formatTerminalReport(report));
@@ -50883,6 +50955,16 @@ async function runAction() {
       mkdirSync(dirname2(jsonPath), { recursive: true });
       writeFileSync(jsonPath, jsonReport, "utf-8");
     }
+    if (config2.reporting.sarifFile) {
+      const sarifPath = resolve5(config2.workingDirectory, config2.reporting.sarifFile);
+      if (!isPathInside(config2.workingDirectory, sarifPath)) {
+        throw new Error(
+          `Configured reporting.sarifFile "${config2.reporting.sarifFile}" resolves outside the working directory.`
+        );
+      }
+      mkdirSync(dirname2(sarifPath), { recursive: true });
+      writeFileSync(sarifPath, sarifReport, "utf-8");
+    }
     await writeGitHubSummaryAndAnnotations(report, {
       createSummary: config2.reporting.createSummary,
       annotateGitHub: config2.reporting.annotateGitHub
@@ -50894,6 +50976,7 @@ async function runAction() {
     setOutput("warnings-count", String(report.summary.warnings));
     setOutput("report-json", jsonReport);
     setOutput("report-markdown", markdownReport);
+    setOutput("report-sarif", sarifReport);
     if (!report.passed) {
       setFailed(
         `Release readiness evaluation failed with ${report.summary.errors} error(s) and ${report.summary.warnings} warning(s). Check the step summary for details and remediation steps.`

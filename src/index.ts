@@ -13,6 +13,7 @@ export * from './scanners/secret-scanner.js';
 export * from './checks/mobile/index.js';
 export * from './reporters/markdown-reporter.js';
 export * from './reporters/json-reporter.js';
+export * from './reporters/sarif-reporter.js';
 export * from './reporters/terminal-reporter.js';
 export * from './reporters/github-summary.js';
 export * from './utils/redaction.js';

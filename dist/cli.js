@@ -10824,7 +10824,7 @@ import { resolve as resolve5 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/version.ts
-var PACKAGE_VERSION = "1.1.0";
+var PACKAGE_VERSION = "1.2.0";
 
 // src/config/loader.ts
 var import_yaml = __toESM(require_dist(), 1);
@@ -30674,6 +30674,7 @@ var ReleaseReadinessConfigSchema = external_exports.object({
     format: external_exports.enum(["all", "summary", "markdown", "json", "console"]).default("all"),
     summaryFile: external_exports.string().optional(),
     jsonOutputFile: external_exports.string().optional(),
+    sarifFile: external_exports.string().optional(),
     annotateGitHub: external_exports.boolean().default(true),
     createSummary: external_exports.boolean().default(true)
   }).prefault({}),
@@ -34438,6 +34439,69 @@ function formatJsonReport(report, space = 2) {
   return JSON.stringify(report, null, space);
 }
 
+// src/reporters/sarif-reporter.ts
+function mapSarifLevel(result) {
+  if (result.severity === "error") return "error";
+  if (result.severity === "warning") return "warning";
+  return "note";
+}
+function formatSarifReport(report, space = 2) {
+  const actionable = report.results.filter((r) => r.status === "fail" || r.status === "warn");
+  const rulesMap = /* @__PURE__ */ new Map();
+  for (const r of actionable) {
+    if (!rulesMap.has(r.id)) {
+      rulesMap.set(r.id, {
+        id: r.id,
+        name: r.name,
+        shortDescription: { text: r.name },
+        fullDescription: { text: r.remediation || r.message },
+        defaultConfiguration: { level: mapSarifLevel(r) },
+        properties: { category: r.category }
+      });
+    }
+  }
+  const sarifResults = actionable.map((r) => ({
+    ruleId: r.id,
+    level: mapSarifLevel(r),
+    message: {
+      text: r.remediation ? `${r.message} Remediation: ${r.remediation}` : r.message
+    },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: {
+            uri: (r.filePath || "package.json").replaceAll("\\", "/")
+          },
+          ...r.line ? {
+            region: {
+              startLine: r.line,
+              ...r.column ? { startColumn: r.column } : {}
+            }
+          } : {}
+        }
+      }
+    ]
+  }));
+  const sarif = {
+    $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/Schemata/sarif-schema-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "release-readiness-action",
+            version: PACKAGE_VERSION,
+            informationUri: "https://github.com/adamblansett/release-readiness-action",
+            rules: Array.from(rulesMap.values())
+          }
+        },
+        results: sarifResults
+      }
+    ]
+  };
+  return JSON.stringify(sarif, null, space);
+}
+
 // src/cli/index.ts
 var STARTER_CONFIG_YAML = `# Release Readiness Action Configuration
 # https://github.com/adamblansett/release-readiness-action
@@ -34500,7 +34564,7 @@ async function runCli() {
   program2.name("release-readiness").description("Evaluate software release-readiness before release or deployment").version(PACKAGE_VERSION).option("-c, --config <path>", "Path to configuration file (.release-readiness.yml or .json)").option("-d, --cwd <path>", "Working directory to evaluate", ".").option("--fail-on <level>", "Fail threshold: error, warning, or never (default: error)").option("--execute-scripts", "Execute configured scripts (safe opt-in)", false).option("--check-uncommitted", "Fail if git working tree has uncommitted changes", false).option("--no-secrets", "Disable secret scanning").option("--mobile", "Enable opt-in mobile and app store compliance checks", false).option(
     "--mobile-platforms <platforms>",
     "Comma-separated mobile platforms: ios, android, flutter, expo"
-  ).option("--json", "Output report as JSON").option("--markdown", "Output report as Markdown").option("--init", "Generate a starter .release-readiness.yml config file");
+  ).option("--json", "Output report as JSON").option("--markdown", "Output report as Markdown").option("--sarif <path>", "Write SARIF v2.1.0 report to file").option("--init", "Generate a starter .release-readiness.yml config file");
   program2.parse(process.argv);
   const opts = program2.opts();
   if (opts.init) {
@@ -34550,6 +34614,9 @@ async function runCli() {
     }
     const engine = new ReleaseReadinessEngine(config2);
     const report = await engine.evaluate();
+    if (opts.sarif) {
+      writeFileSync(resolve5(opts.cwd, opts.sarif), formatSarifReport(report), "utf-8");
+    }
     if (opts.json) {
       console.log(formatJsonReport(report));
     } else if (opts.markdown) {
