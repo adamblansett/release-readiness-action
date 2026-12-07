@@ -75,9 +75,10 @@
   },
   "overrides": {
     "@fastify/busboy": "^3.2.6",
+    "cross-spawn": "^7.1.1",
     "picomatch": "^4.0.7",
     "tinypool": "^2.2.0",
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "glob": "^14.0.6",
     "undici": "^6.29.1"
   },
