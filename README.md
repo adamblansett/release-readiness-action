@@ -3,6 +3,8 @@
 A configurable, language-agnostic GitHub Action and developer CLI that evaluates whether a software project satisfies release-readiness requirements before a release or deployment proceeds.
 
 [![CI & Release Readiness](https://github.com/adamblansett/release-readiness-action/actions/workflows/ci.yml/badge.svg)](https://github.com/adamblansett/release-readiness-action/actions)
+[![npm version](https://img.shields.io/npm/v/release-readiness-action.svg)](https://www.npmjs.com/package/release-readiness-action)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-active-brightgreen)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.adamblansett/release-readiness-action)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-brightgreen.svg)](https://nodejs.org)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Release%20Readiness%20Action-green?logo=github)](https://github.com/marketplace/actions/release-readiness-action)
@@ -393,10 +395,10 @@ This project is open-source software licensed under the [MIT License](LICENSE).
 
 ---
 
-## Production Deployment & Custom Engineering
+## Need a Full 48-Hour Production Readiness Audit?
 
-Need this platform deployed privately in your VPC, integrated with internal systems, or reviewed for production readiness?
+Pair these automated CI/MCP release checks with a comprehensive, engineer-led security, architecture, and reliability review before shipping high-stakes releases:
 
-- **Architecture Case Study:** [https://adamblansett.com/portfolio/release-readiness-action/](https://adamblansett.com/portfolio/release-readiness-action/)
-- **Related Solution / Service:** [Software Architecture & Production Audits](https://adamblansett.com/services/software-architecture/)
-- **Next Steps:** [Book a free 30-minute call](https://adamblansett.com/book/) or start with a fixed-scope [48-Hour Codebase Audit ($2,500)](https://adamblansett.com/services/#codebase-audit). Run the free [Production Readiness Grader](https://adamblansett.com/tools/production-readiness-grader/).
+- **Self-Serve Audit Portal:** [https://audit.adamblansett.com/](https://audit.adamblansett.com/)
+- **Fixed-Fee 48-Hour Architecture & Security Stabilization ($2,500):** [https://adamblansett.com/audit/](https://adamblansett.com/audit/)
+- **Architecture Case Study & Tools:** [Release Readiness Case Study](https://adamblansett.com/portfolio/release-readiness-action/) · [Software Architecture Services](https://adamblansett.com/services/software-architecture/) · [Production Readiness Grader](https://adamblansett.com/tools/production-readiness-grader/)
