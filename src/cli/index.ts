@@ -10,6 +10,7 @@ import { formatTerminalReport } from '../reporters/terminal-reporter.js';
 import { formatMarkdownReport } from '../reporters/markdown-reporter.js';
 import { formatJsonReport } from '../reporters/json-reporter.js';
 import { formatSarifReport } from '../reporters/sarif-reporter.js';
+import { startMcpServer } from '../mcp.js';
 
 const STARTER_CONFIG_YAML = `# Release Readiness Action Configuration
 # https://github.com/adamblansett/release-readiness-action
@@ -69,6 +70,11 @@ git:
 `;
 
 export async function runCli(): Promise<void> {
+  if (process.argv.includes('--mcp') || process.argv[2] === 'mcp') {
+    startMcpServer();
+    return;
+  }
+
   const program = new Command();
 
   program
@@ -89,6 +95,7 @@ export async function runCli(): Promise<void> {
     .option('--json', 'Output report as JSON')
     .option('--markdown', 'Output report as Markdown')
     .option('--sarif <path>', 'Write SARIF v2.1.0 report to file')
+    .option('--mcp', 'Start a Model Context Protocol (MCP) JSON-RPC 2.0 stdio server')
     .option('--init', 'Generate a starter .release-readiness.yml config file');
 
   program.parse(process.argv);

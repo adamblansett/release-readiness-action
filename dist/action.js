@@ -50805,7 +50805,7 @@ function formatJsonReport(report, space = 2) {
 }
 
 // src/version.ts
-var PACKAGE_VERSION = "1.2.0";
+var PACKAGE_VERSION = "1.3.0";
 
 // src/reporters/sarif-reporter.ts
 function mapSarifLevel(result) {

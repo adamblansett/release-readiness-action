@@ -24,6 +24,7 @@ Shipping releases without automated quality gates leads to preventable outages, 
 - **Git & Release Artifacts:** Verifies clean working trees and enforces tag-to-version alignment during release tag workflows.
 - **Release Checklists:** Parses and enforces completed Markdown task items (`- [x]`) in release checklists.
 - **Mobile & App Store Compliance (Opt-In):** Evaluates iOS (`Info.plist`, `PrivacyInfo.xcprivacy`, entitlements, ATS), Android (`AndroidManifest.xml`, permissions, `targetSdk`, signing hygiene), Flutter (`pubspec.yaml`), React Native / Expo (`app.json`), store legal URLs, and subscription/IAP restore-purchase guardrails when enabled.
+- **Model Context Protocol (MCP) Stdio Server (`--mcp`):** Run as a stdio MCP server exposing `check_release_readiness`, `scan_repo_secrets`, and `generate_sarif_report` via `npx -y @adamblansett/release-readiness-action@1.3.0 --mcp`.
 
 ---
 

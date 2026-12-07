@@ -10820,11 +10820,11 @@ var program = new Command();
 // src/cli/index.ts
 var import_picocolors2 = __toESM(require_picocolors(), 1);
 import { writeFileSync, existsSync as existsSync5, realpathSync as realpathSync2 } from "node:fs";
-import { resolve as resolve5 } from "node:path";
+import { resolve as resolve6 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/version.ts
-var PACKAGE_VERSION = "1.2.0";
+var PACKAGE_VERSION = "1.3.0";
 
 // src/config/loader.ts
 var import_yaml = __toESM(require_dist(), 1);
@@ -15898,7 +15898,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve6) {
+function isRecursive(inst, stack, resolve7) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -15908,7 +15908,7 @@ function isRecursive(inst, stack, resolve6) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve6);
+      const answer = isRecursive(child, stack, resolve7);
       if (answer > result)
         result = answer;
     }
@@ -15919,7 +15919,7 @@ function isRecursive(inst, stack, resolve6) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve6) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve7) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -15983,7 +15983,7 @@ function isRecursive(inst, stack, resolve6) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve7 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -31771,7 +31771,7 @@ async function executeSubprocess(command, args = [], options = {}) {
   let stderrTruncated = false;
   const safeEnv = buildSafeEnv(env);
   const { executable, spawnArgs } = resolveCommand(command, args, shell);
-  return new Promise((resolve6) => {
+  return new Promise((resolve7) => {
     let child;
     try {
       child = spawn(executable, spawnArgs, {
@@ -31781,7 +31781,7 @@ async function executeSubprocess(command, args = [], options = {}) {
         stdio: ["ignore", "pipe", "pipe"]
       });
     } catch (err) {
-      return resolve6({
+      return resolve7({
         command,
         args,
         exitCode: null,
@@ -31830,7 +31830,7 @@ async function executeSubprocess(command, args = [], options = {}) {
     child.on("error", (err) => {
       if (timeoutTimer) clearTimeout(timeoutTimer);
       if (forceKillTimer) clearTimeout(forceKillTimer);
-      resolve6({
+      resolve7({
         command,
         args,
         exitCode: null,
@@ -31844,7 +31844,7 @@ async function executeSubprocess(command, args = [], options = {}) {
     child.on("close", (code) => {
       if (timeoutTimer) clearTimeout(timeoutTimer);
       if (forceKillTimer) clearTimeout(forceKillTimer);
-      resolve6({
+      resolve7({
         command,
         args,
         exitCode: code,
@@ -34502,6 +34502,206 @@ function formatSarifReport(report, space = 2) {
   return JSON.stringify(sarif, null, space);
 }
 
+// src/mcp.ts
+import { resolve as resolve5 } from "node:path";
+var MCP_PROTOCOL_VERSION = "2024-11-05";
+var SERVER_INFO = {
+  name: "release-readiness-action",
+  version: PACKAGE_VERSION
+};
+var MCP_TOOLS = [
+  {
+    name: "check_release_readiness",
+    description: "Evaluate a repository for release-readiness across structure, documentation, package metadata, scripts, secrets, dependencies, and optional mobile store compliance.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cwd: { type: "string", description: 'Repository directory path (defaults to ".").' },
+        configPath: {
+          type: "string",
+          description: "Optional path to .release-readiness.yml/.json."
+        },
+        failOn: { type: "string", enum: ["error", "warning", "never"] },
+        checkSecrets: { type: "boolean" },
+        mobile: { type: "boolean", description: "Enable opt-in iOS/Android/Flutter/Expo checks." }
+      }
+    }
+  },
+  {
+    name: "scan_repo_secrets",
+    description: "Run the zero-leak local secret scanner across a repository directory and return redacted findings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cwd: {
+          type: "string",
+          description: 'Repository directory path to scan (defaults to ".").'
+        },
+        maxFileSizeKb: { type: "number", description: "Skip files larger than this KB cap." }
+      }
+    }
+  },
+  {
+    name: "generate_sarif_report",
+    description: "Evaluate a repository and render findings as SARIF v2.1.0 JSON for GitHub Code Scanning.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cwd: { type: "string", description: 'Repository directory path (defaults to ".").' },
+        configPath: { type: "string" }
+      }
+    }
+  }
+];
+async function runEngine(args) {
+  const cwd = typeof args.cwd === "string" && args.cwd.trim() ? resolve5(args.cwd.trim()) : resolve5(".");
+  const overrides = {};
+  if (typeof args.failOn === "string") {
+    overrides.failOn = args.failOn;
+  }
+  if (typeof args.checkSecrets === "boolean") {
+    overrides.secrets = { enabled: args.checkSecrets };
+  }
+  if (typeof args.mobile === "boolean") {
+    overrides.mobile = { enabled: args.mobile };
+  }
+  const { config: config2 } = loadConfig({
+    cwd,
+    configPath: typeof args.configPath === "string" ? args.configPath : void 0,
+    overrides
+  });
+  const engine = new ReleaseReadinessEngine(config2);
+  return await engine.evaluate();
+}
+async function executeTool(toolName, args) {
+  if (toolName === "check_release_readiness") {
+    const report = await runEngine(args);
+    return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+  if (toolName === "scan_repo_secrets") {
+    const cwd = typeof args.cwd === "string" && args.cwd.trim() ? resolve5(args.cwd.trim()) : resolve5(".");
+    const { config: config2 } = loadConfig({ cwd });
+    const collector = new FileCollector({
+      workingDirectory: cwd,
+      excludePatterns: config2.secrets.excludePaths,
+      maxFileSizeKb: typeof args.maxFileSizeKb === "number" ? args.maxFileSizeKb : config2.secrets.maxFileSizeKb
+    });
+    const context = collector.createContext();
+    const scanner = new SecretScanner({ ...config2.secrets, enabled: true });
+    const results = scanner.scan(context);
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ directory: cwd, checks: results }, null, 2)
+        }
+      ]
+    };
+  }
+  if (toolName === "generate_sarif_report") {
+    const report = await runEngine(args);
+    return { content: [{ type: "text", text: formatSarifReport(report) }] };
+  }
+  throw new Error(`Unknown tool: ${toolName}`);
+}
+async function handleMcpRequest(req) {
+  const { id, method, params } = req;
+  if (method === "notifications/initialized" || method === "$/cancelRequest") {
+    return null;
+  }
+  const rpcId = id ?? null;
+  if (method === "initialize") {
+    return {
+      jsonrpc: "2.0",
+      id: rpcId,
+      result: {
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        serverInfo: SERVER_INFO
+      }
+    };
+  }
+  if (method === "ping") {
+    return { jsonrpc: "2.0", id: rpcId, result: {} };
+  }
+  if (method === "tools/list") {
+    return { jsonrpc: "2.0", id: rpcId, result: { tools: MCP_TOOLS } };
+  }
+  if (method === "tools/call") {
+    const toolName = String(params?.name ?? "");
+    const args = params?.arguments ?? {};
+    try {
+      const result = await executeTool(toolName, args);
+      return { jsonrpc: "2.0", id: rpcId, result };
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("Unknown tool:")) {
+        return { jsonrpc: "2.0", id: rpcId, error: { code: -32601, message: err.message } };
+      }
+      return {
+        jsonrpc: "2.0",
+        id: rpcId,
+        result: {
+          isError: true,
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }]
+        }
+      };
+    }
+  }
+  if (id === void 0) return null;
+  return {
+    jsonrpc: "2.0",
+    id: rpcId,
+    error: { code: -32601, message: `Method not found: ${method}` }
+  };
+}
+function startMcpServer() {
+  let buffer = Buffer.alloc(0);
+  const dispatchMessage = (rawJson) => {
+    try {
+      const req = JSON.parse(rawJson);
+      void handleMcpRequest(req).then((res) => {
+        if (res) process.stdout.write(`${JSON.stringify(res)}
+`);
+      });
+    } catch {
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}
+`
+      );
+    }
+  };
+  process.stdin.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length > 0) {
+      const asText = buffer.toString("utf-8");
+      if (asText.startsWith("Content-Length:")) {
+        const headerEnd = buffer.indexOf("\r\n\r\n");
+        const altEnd = headerEnd === -1 ? buffer.indexOf("\n\n") : headerEnd;
+        const sepLen = headerEnd !== -1 ? 4 : 2;
+        if (altEnd === -1) break;
+        const header = buffer.subarray(0, altEnd).toString("utf-8");
+        const match = /Content-Length:\s*(\d+)/i.exec(header);
+        if (!match?.[1]) {
+          buffer = buffer.subarray(altEnd + sepLen);
+          continue;
+        }
+        const length = parseInt(match[1], 10);
+        const total = altEnd + sepLen + length;
+        if (buffer.length < total) break;
+        const body = buffer.subarray(altEnd + sepLen, total).toString("utf-8");
+        buffer = buffer.subarray(total);
+        dispatchMessage(body);
+      } else {
+        const nlIdx = buffer.indexOf("\n");
+        if (nlIdx === -1) break;
+        const line = buffer.subarray(0, nlIdx).toString("utf-8").trim();
+        buffer = buffer.subarray(nlIdx + 1);
+        if (line) dispatchMessage(line);
+      }
+    }
+  });
+}
+
 // src/cli/index.ts
 var STARTER_CONFIG_YAML = `# Release Readiness Action Configuration
 # https://github.com/adamblansett/release-readiness-action
@@ -34560,15 +34760,19 @@ git:
 #     - expo
 `;
 async function runCli() {
+  if (process.argv.includes("--mcp") || process.argv[2] === "mcp") {
+    startMcpServer();
+    return;
+  }
   const program2 = new Command();
   program2.name("release-readiness").description("Evaluate software release-readiness before release or deployment").version(PACKAGE_VERSION).option("-c, --config <path>", "Path to configuration file (.release-readiness.yml or .json)").option("-d, --cwd <path>", "Working directory to evaluate", ".").option("--fail-on <level>", "Fail threshold: error, warning, or never (default: error)").option("--execute-scripts", "Execute configured scripts (safe opt-in)", false).option("--check-uncommitted", "Fail if git working tree has uncommitted changes", false).option("--no-secrets", "Disable secret scanning").option("--mobile", "Enable opt-in mobile and app store compliance checks", false).option(
     "--mobile-platforms <platforms>",
     "Comma-separated mobile platforms: ios, android, flutter, expo"
-  ).option("--json", "Output report as JSON").option("--markdown", "Output report as Markdown").option("--sarif <path>", "Write SARIF v2.1.0 report to file").option("--init", "Generate a starter .release-readiness.yml config file");
+  ).option("--json", "Output report as JSON").option("--markdown", "Output report as Markdown").option("--sarif <path>", "Write SARIF v2.1.0 report to file").option("--mcp", "Start a Model Context Protocol (MCP) JSON-RPC 2.0 stdio server").option("--init", "Generate a starter .release-readiness.yml config file");
   program2.parse(process.argv);
   const opts = program2.opts();
   if (opts.init) {
-    const targetPath = resolve5(opts.cwd, ".release-readiness.yml");
+    const targetPath = resolve6(opts.cwd, ".release-readiness.yml");
     if (existsSync5(targetPath)) {
       console.error(import_picocolors2.default.yellow(`Configuration file already exists at: ${targetPath}`));
       process.exit(1);
@@ -34615,7 +34819,7 @@ async function runCli() {
     const engine = new ReleaseReadinessEngine(config2);
     const report = await engine.evaluate();
     if (opts.sarif) {
-      writeFileSync(resolve5(opts.cwd, opts.sarif), formatSarifReport(report), "utf-8");
+      writeFileSync(resolve6(opts.cwd, opts.sarif), formatSarifReport(report), "utf-8");
     }
     if (opts.json) {
       console.log(formatJsonReport(report));
@@ -34637,9 +34841,9 @@ function isExecutedDirectly() {
   const argvPath = process.argv[1];
   if (!argvPath) return false;
   try {
-    return realpathSync2(fileURLToPath(import.meta.url)) === realpathSync2(resolve5(argvPath));
+    return realpathSync2(fileURLToPath(import.meta.url)) === realpathSync2(resolve6(argvPath));
   } catch {
-    return resolve5(fileURLToPath(import.meta.url)) === resolve5(argvPath);
+    return resolve6(fileURLToPath(import.meta.url)) === resolve6(argvPath);
   }
 }
 if (isExecutedDirectly()) {

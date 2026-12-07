@@ -1,5 +1,5 @@
 // src/version.ts
-var PACKAGE_VERSION = "1.2.0";
+var PACKAGE_VERSION = "1.3.0";
 
 // src/config/schema.ts
 import { z } from "zod";
