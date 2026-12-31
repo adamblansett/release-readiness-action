@@ -8,7 +8,6 @@ export interface SubprocessOptions {
   timeoutMs?: number;
   maxOutputBytes?: number;
   env?: Record<string, string>;
-  shell?: boolean;
 }
 
 export interface SubprocessResult {
@@ -61,9 +60,8 @@ function buildSafeEnv(extraEnv?: Record<string, string>): NodeJS.ProcessEnv {
 function resolveCommand(
   command: string,
   args: string[],
-  shell: boolean,
 ): { executable: string; spawnArgs: string[] } {
-  if (process.platform === 'win32' && !shell && (command === 'npm' || command === 'npx')) {
+  if (process.platform === 'win32' && (command === 'npm' || command === 'npx')) {
     const cliFile = command === 'npm' ? 'npm-cli.js' : 'npx-cli.js';
     const cliPath = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', cliFile);
     if (existsSync(cliPath)) {
@@ -94,7 +92,6 @@ export async function executeSubprocess(
     timeoutMs = 60000,
     maxOutputBytes = 1024 * 1024, // 1MB buffer cap to prevent OOM
     env,
-    shell = false,
   } = options;
 
   const startTime = Date.now();
@@ -106,7 +103,7 @@ export async function executeSubprocess(
 
   // Clean environment: inherit safe path and system vars, omit sensitive user env overrides
   const safeEnv = buildSafeEnv(env);
-  const { executable, spawnArgs } = resolveCommand(command, args, shell);
+  const { executable, spawnArgs } = resolveCommand(command, args);
 
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
@@ -114,7 +111,7 @@ export async function executeSubprocess(
       child = spawn(executable, spawnArgs, {
         cwd,
         env: safeEnv,
-        shell,
+        shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {

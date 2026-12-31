@@ -45,4 +45,12 @@ describe('Safe Subprocess Execution', () => {
     expect(result.stdout.length).toBeLessThan(1500);
     expect(result.stdout).toContain('[Process stdout truncated');
   });
+
+  it('passes shell metacharacters verbatim without invoking a shell', async () => {
+    const payload = 'safe && echo INJECTED';
+    const result = await executeSubprocess('node', ['-e', 'console.log(process.argv[1])', payload]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim()).toBe(payload);
+  });
 });

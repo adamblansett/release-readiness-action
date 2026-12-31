@@ -3,7 +3,6 @@ export interface SubprocessOptions {
     timeoutMs?: number;
     maxOutputBytes?: number;
     env?: Record<string, string>;
-    shell?: boolean;
 }
 export interface SubprocessResult {
     command: string;

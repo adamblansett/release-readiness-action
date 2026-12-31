@@ -1,5 +1,5 @@
 // src/version.ts
-var PACKAGE_VERSION = "1.3.0";
+var PACKAGE_VERSION = "1.3.1";
 
 // src/config/schema.ts
 import { z } from "zod";
@@ -1206,8 +1206,8 @@ function buildSafeEnv(extraEnv) {
   }
   return safeEnv;
 }
-function resolveCommand(command, args, shell) {
-  if (process.platform === "win32" && !shell && (command === "npm" || command === "npx")) {
+function resolveCommand(command, args) {
+  if (process.platform === "win32" && (command === "npm" || command === "npx")) {
     const cliFile = command === "npm" ? "npm-cli.js" : "npx-cli.js";
     const cliPath = join3(dirname(process.execPath), "node_modules", "npm", "bin", cliFile);
     if (existsSync4(cliPath)) {
@@ -1228,8 +1228,7 @@ async function executeSubprocess(command, args = [], options = {}) {
     timeoutMs = 6e4,
     maxOutputBytes = 1024 * 1024,
     // 1MB buffer cap to prevent OOM
-    env,
-    shell = false
+    env
   } = options;
   const startTime = Date.now();
   let timedOut = false;
@@ -1238,14 +1237,14 @@ async function executeSubprocess(command, args = [], options = {}) {
   let stdoutTruncated = false;
   let stderrTruncated = false;
   const safeEnv = buildSafeEnv(env);
-  const { executable, spawnArgs } = resolveCommand(command, args, shell);
+  const { executable, spawnArgs } = resolveCommand(command, args);
   return new Promise((resolve5) => {
     let child;
     try {
       child = spawn(executable, spawnArgs, {
         cwd,
         env: safeEnv,
-        shell,
+        shell: false,
         stdio: ["ignore", "pipe", "pipe"]
       });
     } catch (err) {

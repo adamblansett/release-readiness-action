@@ -4,9 +4,10 @@ A configurable, language-agnostic GitHub Action and developer CLI that evaluates
 
 [![CI & Release Readiness](https://github.com/adamblansett/release-readiness-action/actions/workflows/ci.yml/badge.svg)](https://github.com/adamblansett/release-readiness-action/actions)
 [![npm version](https://img.shields.io/npm/v/release-readiness-action.svg)](https://www.npmjs.com/package/release-readiness-action)
+[![Socket Badge](https://socket.dev/api/badge/npm/package/release-readiness-action)](https://socket.dev/npm/package/release-readiness-action)
 [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-active-brightgreen)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.adamblansett/release-readiness-action)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-24+-brightgreen.svg)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-22.12+-brightgreen.svg)](https://nodejs.org)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Release%20Readiness%20Action-green?logo=github)](https://github.com/marketplace/actions/release-readiness-action)
 
 ---
@@ -26,7 +27,7 @@ Shipping releases without automated quality gates leads to preventable outages, 
 - **Git & Release Artifacts:** Verifies clean working trees and enforces tag-to-version alignment during release tag workflows.
 - **Release Checklists:** Parses and enforces completed Markdown task items (`- [x]`) in release checklists.
 - **Mobile & App Store Compliance (Opt-In):** Evaluates iOS (`Info.plist`, `PrivacyInfo.xcprivacy`, entitlements, ATS), Android (`AndroidManifest.xml`, permissions, `targetSdk`, signing hygiene), Flutter (`pubspec.yaml`), React Native / Expo (`app.json`), store legal URLs, and subscription/IAP restore-purchase guardrails when enabled.
-- **Model Context Protocol (MCP) Stdio Server (`--mcp`):** Run as a stdio MCP server exposing `check_release_readiness`, `scan_repo_secrets`, and `generate_sarif_report` via `npx -y @adamblansett/release-readiness-action@1.3.0 --mcp`.
+- **Model Context Protocol (MCP) Stdio Server (`--mcp`):** Run as a stdio MCP server exposing `check_release_readiness`, `scan_repo_secrets`, and `generate_sarif_report` via `npx -y release-readiness-action --mcp`.
 
 ---
 
@@ -278,6 +279,27 @@ From a local clone, you can also run the built CLI directly without publishing o
 npm run build && node dist/cli.js
 ```
 
+### MCP Server Quick Start
+
+Add `release-readiness-action` to Claude Desktop, Cursor, VS Code, or Antigravity via stdio MCP (`mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "release-readiness": {
+      "command": "npx",
+      "args": ["-y", "release-readiness-action", "--mcp"]
+    }
+  }
+}
+```
+
+Exposed MCP tools:
+
+- `check_release_readiness` — Evaluates structure, docs, package metadata, scripts, secrets, dependencies, and optional mobile store compliance.
+- `scan_repo_secrets` — Runs the local-only secret scanner and returns redacted findings.
+- `generate_sarif_report` — Generates a SARIF v2.1.0 report for code scanning tools.
+
 ---
 
 ## 🔒 Security Architecture & Trust Model
@@ -294,6 +316,12 @@ npm run build && node dist/cli.js
    - Environment variables containing tokens are not dumped in diagnostics.
 4. **Symlink and Path Containment:**
    - The file collector validates real paths against the repository root using canonical paths, preventing symlink traversal attacks outside the workspace.
+5. **Supply-Chain Scanner Transparency (Runtime Capabilities):**
+   - Static supply-chain analyzers (such as [Socket.dev](https://socket.dev/npm/package/release-readiness-action)) highlight expected runtime capabilities for a repository scanner and CLI:
+     - **Subprocess (`node:child_process`):** Invoked strictly with `shell: false` and explicit argument arrays for read-only `git` status/tag queries and opt-in script execution (`execute-scripts: true` only).
+     - **Filesystem (`node:fs`):** Restricted to reading the target repository workspace (with canonical path containment) and writing opt-in report outputs.
+     - **Environment variables (`process.env`):** Reads only allowlisted system/temp vars for subprocess isolation plus `GITHUB_REF`, `GITHUB_HEAD_REF`, and `GITHUB_REF_NAME` inside GitHub Actions.
+     - **Static URL strings:** Contains only the SARIF v2.1.0 `$schema` URL and this repository's URI — no telemetry or remote API calls are made at runtime unless `audit-dependencies: true` is opted in.
 
 ---
 

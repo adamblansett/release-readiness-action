@@ -24,18 +24,19 @@ async function bundle() {
     },
   });
 
-  // 2. Bundle Developer CLI entry point
+  // 2. Bundle Developer CLI entry point (external dependencies installed by npm)
   await esbuild.build({
     entryPoints: ['src/cli/index.ts'],
     bundle: true,
+    packages: 'external',
     platform: 'node',
-    target: 'node24',
+    target: 'node22',
     format: 'esm',
     outfile: 'dist/cli.js',
     sourcemap: false,
     minify: false,
     banner: {
-      js: '#!/usr/bin/env node\n// Release Readiness Action CLI\n' + esmBanner,
+      js: '#!/usr/bin/env node\n// Release Readiness Action CLI\n',
     },
   });
 
@@ -45,7 +46,7 @@ async function bundle() {
     bundle: true,
     packages: 'external',
     platform: 'node',
-    target: 'node24',
+    target: 'node22',
     format: 'esm',
     outfile: 'dist/index.js',
     sourcemap: false,

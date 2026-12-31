@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-31
+
+### Security
+
+- Removed dynamic `shell` option from `executeSubprocess` and hardcoded `shell: false` in `src/utils/subprocess.ts` to eliminate shell-injection surface.
+
+### Changed
+
+- Unbundled third-party dependencies from `dist/cli.js` (`packages: 'external'`) and excluded `dist/action.js` from the published npm tarball while keeping it committed for GitHub Actions.
+- Lowered `engines.node` from `>=24.0.0` to `>=22.12.0` (matching `commander@15`) and targeted `node22` for CLI and library builds to unlock Node.js 22 LTS.
+- Added `mcp`, `mcp-server`, `model-context-protocol`, and `sarif` keywords to `package.json` for npm and MCP search discovery.
+- Updated `README.md` with a Socket.dev badge, Node.js 22.12+ badge, MCP Server Quick Start configuration snippet, and supply-chain scanner capability transparency note.
+
+### Fixed
+
+- Corrected `smithery.yaml` and `README.md` MCP invocations to reference the unscoped public npm package (`release-readiness-action`) instead of `@adamblansett/release-readiness-action`.
+
+## [1.3.0] - 2026-12-07
+
+### Added
+
+- Stdio **Model Context Protocol (MCP)** server mode (`--mcp`) exposing `check_release_readiness`, `scan_repo_secrets`, and `generate_sarif_report`.
+- Added Official MCP Registry `server.json`, `smithery.yaml`, and `github-oidc` MCP registry publish workflow.
+
+### Changed
+
+- Added public npm publish metadata and targeted unscoped `release-readiness-action` on npm (while keeping `@adamblansett/release-readiness-action` on GitHub Packages).
+- Pinned `cross-spawn` and `minimatch` overrides to resolve Dependabot alerts.
+
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- **SARIF v2.1.0** reporter (`src/reporters/sarif-reporter.ts`), `sarif-file` / `report-sarif` GitHub Action input/output, and `--sarif` CLI flag for code scanning integration.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
