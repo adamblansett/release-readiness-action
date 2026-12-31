@@ -10,6 +10,9 @@ A configurable, language-agnostic GitHub Action and developer CLI that evaluates
 [![Node.js](https://img.shields.io/badge/Node.js-22.12+-brightgreen.svg)](https://nodejs.org)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Release%20Readiness%20Action-green?logo=github)](https://github.com/marketplace/actions/release-readiness-action)
 
+> **Important Release Readiness Disclaimer (Not a Production Guarantee):**
+> `release-readiness-action` is an automated CI/CD release-check aid provided **"as is"**, without warranty of any kind, under the MIT License. Passing checks **do not guarantee defect-free software, security, regulatory compliance, or production readiness**; qualified engineers remain responsible for final release approval and rollback readiness.
+
 ---
 
 ## 🎯 Overview
